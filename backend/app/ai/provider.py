@@ -21,17 +21,20 @@ class ModelUnavailable(Exception):
     """The model cannot answer now (not configured, rate-limited after retries, provider error)."""
 
     def __init__(self, message: str, busy: bool = False):
+        """busy tells the caller the provider is rate-limiting, so the user can be asked to wait."""
         super().__init__(message)
         self.busy = busy
 
 
 @dataclass
 class Usage:
+    """Token counts of one model answer."""
     prompt_tokens: int = 0
     completion_tokens: int = 0
 
 
 class ChatModel:
+    """Interface of a language model that streams its answer."""
     name = "model"
 
     def stream(self, messages: list[dict], max_tokens: int) -> Iterator[tuple[str, object]]:
@@ -44,11 +47,13 @@ class FakeChatModel(ChatModel):
     name = "fake"
 
     def __init__(self, reply="Hello from the fake model.", fail: ModelUnavailable | None = None):
+        """A fixed reply, or a prepared failure."""
         self.reply = reply
         self.fail = fail
         self.calls: list[list[dict]] = []
 
     def stream(self, messages, max_tokens):
+        """Remember the request and stream the fixed reply word by word."""
         self.calls.append(messages)
         if self.fail:
             raise self.fail
@@ -59,14 +64,17 @@ class FakeChatModel(ChatModel):
 
 
 def estimate_tokens(text: str) -> int:
+    """A rough token count (about four characters per token) when the provider gives none."""
     return max(1, len(text) // 4)
 
 
 class GroqChatModel(ChatModel):
+    """The model behind the Groq web API (an OpenAI-style streaming chat endpoint)."""
     RETRY_STATUSES = {429, 500, 502, 503, 504}
 
     def __init__(self, api_key: str, model: str, base_url: str, reasoning_effort: str | None,
                  attempts: int = 3, http: httpx.Client | None = None):
+        """Keep the key, model and URL, and open an HTTP client."""
         self.name = model
         self.model = model
         self.reasoning_effort = reasoning_effort
@@ -75,6 +83,7 @@ class GroqChatModel(ChatModel):
                                          headers={"Authorization": f"Bearer {api_key}"})
 
     def _payload(self, messages, max_tokens, minimal=False):
+        """The request body; minimal leaves out optional fields that the provider refused."""
         payload = {"model": self.model, "messages": messages, "stream": True,
                    "max_completion_tokens": max_tokens, "temperature": 0.3}
         if not minimal:
@@ -85,6 +94,9 @@ class GroqChatModel(ChatModel):
         return payload
 
     def stream(self, messages, max_tokens):
+        """Send the request and stream the answer; retry busy or failing answers and raise ModelUnavailable at
+        the end.
+        """
         minimal = False
         for attempt in range(1, self.attempts + 1):
             request = self.http.build_request("POST", "/chat/completions",
@@ -118,6 +130,7 @@ class GroqChatModel(ChatModel):
         raise ModelUnavailable("The AI service could not answer right now.")
 
     def _read(self, response, messages):
+        """Read the streamed lines and yield text pieces, then the token usage."""
         usage = None
         written = 0
         try:

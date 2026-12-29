@@ -176,6 +176,7 @@ class DatabaseManager:
     #  Setup
     # ------------------------------------------------------------------ #
     def __init__(self, db_path=DB_PATH):
+        """Open (or create) the local SQLite file and make sure the tables exist."""
         os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
 
         self.db_path = db_path
@@ -304,10 +305,12 @@ class DatabaseManager:
 
     @staticmethod
     def _fetch_all(cursor):
+        """All rows of a cursor as a list of dicts."""
         return [dict(row) for row in cursor.fetchall()]
 
     @staticmethod
     def _fetch_one(cursor):
+        """The first row of a cursor as a dict, or None."""
         row = cursor.fetchone()
         return dict(row) if row is not None else None
 
@@ -370,48 +373,63 @@ class DatabaseManager:
     OFFLINE_ONLY = "Meeting requests need the online server"
 
     def get_meeting_requests(self, status=None):
+        """Local mode has no meeting requests: always empty."""
         return []
 
     def count_meeting_requests_waiting(self):
+        """Local mode has no meeting requests: always 0."""
         return 0
 
     def request_meeting(self, topic, proposed_times, note=None, duration_minutes=30):
+        """Not available in local mode; meeting requests need the online server."""
         return False, self.OFFLINE_ONLY
 
     def accept_meeting_request(self, request_id, time, duration_minutes=None):
+        """Not available in local mode; meeting requests need the online server."""
         return False, self.OFFLINE_ONLY
 
     def decline_meeting_request(self, request_id, reason):
+        """Not available in local mode; meeting requests need the online server."""
         return False, self.OFFLINE_ONLY
 
     def reschedule_meeting_request(self, request_id, proposed_times, note=None):
+        """Not available in local mode; meeting requests need the online server."""
         return False, self.OFFLINE_ONLY
 
     def cancel_meeting_request(self, request_id, reason=None):
+        """Not available in local mode; meeting requests need the online server."""
         return False, self.OFFLINE_ONLY
 
     def get_chat_conversations(self):
+        """Local mode has no chat between people: always empty."""
         return []
 
     def get_chat_messages(self, employee_id, before_id=None, after_id=None, limit=50):
+        """Local mode has no chat between people: nothing to return."""
         return None
 
     def send_chat_message(self, employee_id, body):
+        """Not available in local mode; chat needs the online server."""
         return False, "Messages need the online server"
 
     def mark_chat_read(self, employee_id, up_to_id):
+        """Not available in local mode; chat needs the online server."""
         return False
 
     def count_unread_chat(self):
+        """Local mode has no chat: always 0."""
         return 0
 
     def get_notifications(self, unread_only=False, limit=50):
+        """Local mode has no notifications: always empty."""
         return []
 
     def mark_notification_read(self, notification_id):
+        """Not available in local mode; notifications need the online server."""
         return False
 
     def mark_all_notifications_read(self):
+        """Not available in local mode; notifications need the online server."""
         return False
 
     def email_preferences(self):
@@ -419,6 +437,7 @@ class DatabaseManager:
         return None
 
     def set_email_preferences(self, *, email_notifications=None, language=None):
+        """Not available in local mode; e-mail needs the online server."""
         return False, "E-mail notifications need the online server"
 
     def update_user_profile(self, user_id: int, *, full_name=None, username=None):

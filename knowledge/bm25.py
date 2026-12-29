@@ -24,6 +24,7 @@ class BM25Index:
     """Index of :class:`knowledge.text.Chunk` objects.  Build once, search many times."""
 
     def __init__(self, chunks):
+        """Build the search index of the chunks."""
         self.chunks = list(chunks)
         self._terms = []            # per chunk: Counter of terms
         self._lengths = []

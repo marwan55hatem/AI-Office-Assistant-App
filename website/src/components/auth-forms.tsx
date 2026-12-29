@@ -10,16 +10,19 @@ import { checkEmail, checkNewPassword, checkRequired, checkSame, firstProblem, t
 
 type Errors = Record<string, string>;
 
+/** The message to show for an error returned by the server, in the visitor's language. */
 function serverMessage(t: Dict, error: string) {
   if (error === "offline") return t.auth.errorOffline;
   if (error === "error") return t.auth.errorGeneric;
   return error;
 }
 
+/** The message of a form check that failed. */
 function problemText(t: Dict, problem: Exclude<Problem, null>) {
   return t.auth[problem];
 }
 
+/** Where to go after signing in: only a page of the signed-in area, never another site. */
 function safeNext(lang: Locale, next: string | null) {
   // only a path inside this site's signed-in area (no "//evil.example" redirects)
   return next && next.startsWith(`/${lang}/app`) && !next.startsWith("//") ? next : `/${lang}/app`;
@@ -40,10 +43,12 @@ function Field({ id, label, name, type = "text", error, hint, ...input }: {
   );
 }
 
+/** Put the cursor in the field that has an error. */
 function focusField(form: HTMLFormElement, name: string) {
   (form.elements.namedItem(name) as HTMLElement | null)?.focus();
 }
 
+/** Sign-in form: checks the fields, signs in and goes to the page the visitor wanted. */
 export function SignInForm({ lang, t }: { lang: Locale; t: Dict }) {
   const router = useRouter();
   const search = useSearchParams();
@@ -90,6 +95,7 @@ export function SignInForm({ lang, t }: { lang: Locale; t: Dict }) {
   );
 }
 
+/** Sign-up form with a company code or invite, or a new company for an owner. */
 export function SignUpForm({ lang, t }: { lang: Locale; t: Dict }) {
   const router = useRouter();
   const search = useSearchParams();
@@ -179,6 +185,7 @@ export function SignUpForm({ lang, t }: { lang: Locale; t: Dict }) {
   );
 }
 
+/** Form that asks for a password-reset e-mail. */
 export function ForgotForm({ lang, t }: { lang: Locale; t: Dict }) {
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
@@ -218,6 +225,7 @@ export function ForgotForm({ lang, t }: { lang: Locale; t: Dict }) {
   );
 }
 
+/** Form that sets a new password with the token from the e-mail. */
 export function ResetForm({ lang, t }: { lang: Locale; t: Dict }) {
   const search = useSearchParams();
   const token = search.get("token") ?? "";

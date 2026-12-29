@@ -8,8 +8,10 @@ import { api, authCall, type Me } from "@/lib/client";
 import type { Dict, Locale } from "@/lib/i18n";
 
 type AppContext = { me: Me; t: Dict; lang: Locale; refreshBadges: () => void };
+/** Shares the signed-in user, the dictionary and the language with every page of the signed-in area. */
 const Context = createContext<AppContext | null>(null);
 
+/** Read the shared state of the signed-in area; only valid inside the app shell. */
 export function useApp(): AppContext {
   const value = useContext(Context);
   if (!value) throw new Error("useApp outside the app shell");

@@ -5,12 +5,14 @@ import { ResetForm } from "@/components/auth-forms";
 import { getDictionary, hasLocale } from "@/lib/i18n";
 import { pageLocale } from "@/lib/page";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/reset-password">): Promise<Metadata> {
   const { lang } = await params;
   // the link carries a secret token: never indexed, and no referrer leaves this page
   return hasLocale(lang) ? { title: getDictionary(lang).auth.resetTitle, robots: { index: false }, referrer: "no-referrer" } : {};
 }
 
+/** The page where a user sets a new password from the e-mailed link. */
 export default async function ResetPassword({ params }: PageProps<"/[lang]/reset-password">) {
   const { lang, t } = await pageLocale(params);
   return (

@@ -4,11 +4,13 @@ import { PageTitle } from "@/components/site";
 import { getDictionary, hasLocale } from "@/lib/i18n";
 import { alternates, pageLocale } from "@/lib/page";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/privacy">): Promise<Metadata> {
   const { lang } = await params;
   return hasLocale(lang) ? { title: getDictionary(lang).privacy.title, alternates: alternates(lang, "/privacy") } : {};
 }
 
+/** The Privacy page: what is stored and what never leaves the PC. */
 export default async function Privacy({ params }: PageProps<"/[lang]/privacy">) {
   const { t } = await pageLocale(params);
   const p = t.privacy;

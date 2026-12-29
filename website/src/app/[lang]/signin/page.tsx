@@ -5,11 +5,13 @@ import { SignInForm } from "@/components/auth-forms";
 import { getDictionary, hasLocale } from "@/lib/i18n";
 import { alternates, pageLocale } from "@/lib/page";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/signin">): Promise<Metadata> {
   const { lang } = await params;
   return hasLocale(lang) ? { title: getDictionary(lang).auth.signInTitle, alternates: alternates(lang, "/signin"), robots: { index: false } } : {};
 }
 
+/** The sign-in page. */
 export default async function SignIn({ params }: PageProps<"/[lang]/signin">) {
   const { lang, t } = await pageLocale(params);
   return (

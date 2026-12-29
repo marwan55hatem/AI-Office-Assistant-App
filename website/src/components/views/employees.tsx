@@ -9,6 +9,7 @@ import { fill } from "@/lib/i18n";
 type User = { id: string; email: string; full_name: string; role: string; status: string };
 type Invite = { id: string; email: string | null; expires_at: string; token?: string | null };
 
+/** The Employees page: approve or disable people and manage invite links. */
 export function EmployeesView() {
   const { t, me, lang, refreshBadges } = useApp();
   const e = t.employees;

@@ -34,6 +34,7 @@ def paints(chart, qapp):
 
 # ---------------------------------------------------------------- charts
 def test_nice_ceiling_and_hours_text():
+    """Axis ceilings are rounded up to a tidy number, and hours are written like '32h 22m'."""
     assert nice_ceiling(0) > 0 and nice_ceiling(7.3) >= 7.3 and nice_ceiling(98) >= 98
     assert hours_text(32.3667) == "32h 22m" and hours_text(0) == "0m"
 
@@ -128,6 +129,7 @@ def test_pdf_is_a_real_document(tmp_path, qapp):
 
 # ---------------------------------------------------------------- the page
 class FakeReports:
+    """A fake report service with a number of employees; it records the calls and can fail."""
     def __init__(self, employees=25, fail=None):
         self.names = [f"Emp {i:02d}" for i in range(employees)]
         self.fail, self.calls = fail, []
@@ -155,6 +157,7 @@ class FakeReports:
 
 
 class FakeDb:
+    """A fake database that only hands out the fake report service."""
     def __init__(self, reports):
         self.reports = reports
 
@@ -216,6 +219,7 @@ def test_a_page_without_a_server_does_nothing(qapp):
 
 
 def test_period_ranges():
+    """The 7-day and 30-day periods end today and start the right number of days earlier."""
     from datetime import date
     today = date(2026, 11, 6)
     assert period_range("7d", today) == (date(2026, 10, 31), today)

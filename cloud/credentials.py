@@ -14,9 +14,11 @@ class CredentialStore:
     """Read, write and delete one secret per server address."""
 
     def __init__(self, server: str):
+        """Keep the server address; the secret is stored under it."""
         self.target = TARGET_PREFIX + server.rstrip("/")
 
     def load(self):
+        """The saved secret, or None when there is none or the store cannot be read."""
         try:
             import win32cred
             credential = win32cred.CredRead(self.target, win32cred.CRED_TYPE_GENERIC)
@@ -28,6 +30,7 @@ class CredentialStore:
             return None
 
     def save(self, secret: str) -> bool:
+        """Save the secret; returns False when Windows refused."""
         try:
             import win32cred
             win32cred.CredWrite({
@@ -44,6 +47,7 @@ class CredentialStore:
             return False
 
     def delete(self) -> None:
+        """Delete the saved secret."""
         try:
             import win32cred
             win32cred.CredDelete(self.target, win32cred.CRED_TYPE_GENERIC, 0)
@@ -55,14 +59,18 @@ class MemoryCredentialStore:
     """Used by tests and when nothing may be remembered."""
 
     def __init__(self, secret=None):
+        """Start with an optional secret held in memory."""
         self.secret = secret
 
     def load(self):
+        """The secret held in memory."""
         return self.secret
 
     def save(self, secret):
+        """Hold the secret in memory only."""
         self.secret = secret
         return True
 
     def delete(self):
+        """Forget the secret."""
         self.secret = None

@@ -21,6 +21,7 @@ from ui import theme
 
 @dataclass(frozen=True)
 class ChartColors:
+    """The colours a chart uses (background, text, series shades); one set for the screen and one for printing."""
     background: str
     text: str
     muted: str
@@ -72,6 +73,7 @@ class BaseChart(QWidget):
     EMPTY_TEXT = "No data for this period"
 
     def __init__(self, parent=None):
+        """Common base of the hand-drawn charts: mouse tracking for tooltips and a width that follows the page."""
         super().__init__(parent)
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -80,13 +82,18 @@ class BaseChart(QWidget):
 
     # -- to override
     def has_data(self) -> bool:
+        """True when there is something to draw; otherwise the chart shows its empty message."""
         return False
 
     def draw(self, painter: QPainter, rect: QRectF, colors: ChartColors, hits: list) -> None:
+        """Draw the chart inside rect and add (area, tooltip text) pairs to hits. Each chart type implements
+        this.
+        """
         raise NotImplementedError
 
     # -- painting
     def paintEvent(self, _event):
+        """Paint the chart with the current theme colours and remember the tooltip areas."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         self._hits = []
@@ -100,6 +107,7 @@ class BaseChart(QWidget):
         painter.restore()
 
     def to_image(self, width: int = 900, height: int = 420, colors: ChartColors = PRINT_COLORS) -> QImage:
+        """Render the chart to an image with the light print colours (used by the PDF export)."""
         image = QImage(width, height, QImage.Format_ARGB32)
         image.fill(QColor(colors.background))
         painter = QPainter(image)
@@ -108,6 +116,7 @@ class BaseChart(QWidget):
         return image
 
     def _paint(self, painter, rect, colors, hits, fill):
+        """Shared painting: background, then the empty message or the chart itself."""
         if fill:
             painter.fillRect(rect, QColor(colors.background))
         font = QFont(self.font())
@@ -120,12 +129,14 @@ class BaseChart(QWidget):
         self.draw(painter, rect, colors, hits)
 
     def changeEvent(self, event):
+        """Repaint at once when the theme or font changes."""
         if event.type() in (QEvent.StyleChange, QEvent.PaletteChange, QEvent.FontChange):
             self.update()                       # a theme switch shows at once
         super().changeEvent(event)
 
     # -- hover
     def mouseMoveEvent(self, event):
+        """Show the tooltip of the bar or point under the mouse."""
         for area, text in self._hits:
             if area.contains(QPointF(event.pos())):
                 QToolTip.showText(event.globalPos(), text, self)
@@ -133,11 +144,13 @@ class BaseChart(QWidget):
         QToolTip.hideText()
 
     def leaveEvent(self, _event):
+        """Hide the tooltip when the mouse leaves the chart."""
         QToolTip.hideText()
 
     # -- helpers for subclasses
     @staticmethod
     def text(painter, colors, x, y, w, h, text, align=Qt.AlignLeft | Qt.AlignVCenter, muted=True, bold=False):
+        """Draw one piece of text in a box with the muted or normal colour."""
         painter.setPen(QColor(colors.muted if muted else colors.text))
         font = QFont(painter.font())
         font.setBold(bold)
@@ -165,11 +178,13 @@ class LineChart(BaseChart):
     A ``None`` value means "no data" and leaves a gap in the line (it is not the same as 0 %)."""
 
     def __init__(self, parent=None):
+        """A line chart of one series, optionally compared with a second (for example the team average)."""
         super().__init__(parent)
         self.labels, self.values, self.compare = [], [], None
         self.name, self.compare_name, self.unit = "Focus", "Team average", "%"
 
     def set_series(self, labels, values, compare=None, name="Focus", compare_name="Team average", unit="%"):
+        """Set the day labels and values (None leaves a gap); compare adds the second line."""
         self.labels, self.values, self.compare = list(labels), list(values), list(compare) if compare else None
         self.name, self.compare_name, self.unit = name, compare_name, unit
         self.setAccessibleDescription(
@@ -178,9 +193,11 @@ class LineChart(BaseChart):
         self.update()
 
     def has_data(self):
+        """True when at least one value is not None."""
         return any(v is not None for v in self.values)
 
     def draw(self, painter, rect, colors, hits):
+        """Draw the axes, the grid, the compare line and the main line with a point per value."""
         left, right, top, bottom = 44, 14, 30, 30
         plot = QRectF(rect.left() + left, rect.top() + top, rect.width() - left - right, rect.height() - top - bottom)
         self.legend(painter, colors, rect.left() + left, rect.top() + 4,
@@ -254,6 +271,7 @@ class LineChart(BaseChart):
 
     @staticmethod
     def _polyline(painter, points):
+        """Join the points into one connected path (a straight line between neighbours)."""
         path = QPainterPath(points[0])
         for point in points[1:]:
             path.lineTo(point)
@@ -265,6 +283,7 @@ class StackedBarChart(BaseChart):
     and other ``names`` / ``keys`` it shows counts (for example present / absent people)."""
 
     def __init__(self, parent=None):
+        """A bar chart with stacked segments per day, such as focus, distracted and away hours."""
         super().__init__(parent)
         self.labels, self.rows = [], []
         self.names, self.keys, self.unit = ("Focus", "Distracted", "Away"), ("focus", "distraction", "away"), "h"
@@ -279,12 +298,15 @@ class StackedBarChart(BaseChart):
         self.update()
 
     def _format(self, value):
+        """Format a value as hours and minutes, or as a plain number for counts."""
         return hours_text(value) if self.unit == "h" else f"{value:g}"
 
     def has_data(self):
+        """True when any bar is taller than zero."""
         return any(sum(row) > 0 for row in self.rows)
 
     def draw(self, painter, rect, colors, hits):
+        """Draw the axes and one stacked bar per label, with a tooltip for each segment."""
         left, right, top, bottom = 44, 14, 30, 30
         plot = QRectF(rect.left() + left, rect.top() + top, rect.width() - left - right, rect.height() - top - bottom)
         shades = [getattr(colors, key) for key in self.keys]
@@ -323,22 +345,27 @@ class HBarChart(BaseChart):
     ROW = 30
 
     def __init__(self, parent=None):
+        """A horizontal bar chart used for rankings."""
         super().__init__(parent)
         self.rows, self.maximum, self.color_key = [], 100.0, "focus"
 
     def set_rows(self, rows, maximum=100.0, color_key="focus"):
+        """Set the rows as (label, value, caption); values are drawn against maximum."""
         self.rows, self.maximum, self.color_key = list(rows), float(maximum) or 1.0, color_key
         self.setMinimumHeight(max(120, self.ROW * len(self.rows) + 16))
         self.setAccessibleDescription("Ranking: " + "; ".join(f"{label} {caption}" for label, _v, caption in self.rows))
         self.update()
 
     def has_data(self):
+        """True when there is at least one row."""
         return bool(self.rows)
 
     def sizeHint(self):
+        """Height grows with the number of rows so every row stays readable."""
         return QSize(400, max(120, self.ROW * len(self.rows) + 16))
 
     def draw(self, painter, rect, colors, hits):
+        """Draw the labels, the bars and the caption column."""
         label_width = min(150, rect.width() * 0.32)
         metrics = QFontMetricsF(painter.font())
         # the caption column is as wide as the longest caption (but never more than a third of the chart)
@@ -370,10 +397,12 @@ class DonutChart(BaseChart):
     MAX_SLICES = 6
 
     def __init__(self, parent=None):
+        """A ring chart for shares of a whole, such as time per application."""
         super().__init__(parent)
         self.slices, self.center = [], ""
 
     def set_slices(self, slices, center=""):
+        """Set the slices as (label, value, colour); the smallest are merged into 'Other' past the maximum."""
         ordered = sorted(slices, key=lambda s: -s[1])
         if len(ordered) > self.MAX_SLICES:
             rest = ordered[self.MAX_SLICES - 1:]
@@ -383,9 +412,11 @@ class DonutChart(BaseChart):
         self.update()
 
     def has_data(self):
+        """True when the slices add up to more than zero."""
         return sum(max(v, 0) for _l, v, _c in self.slices) > 0
 
     def draw(self, painter, rect, colors, hits):
+        """Draw the ring with the centre text and the legend."""
         total = sum(max(v, 0) for _l, v, _c in self.slices)
         size = min(rect.height() - 16, rect.width() * 0.46)
         ring = QRectF(rect.left() + 12, rect.center().y() - size / 2, size, size)

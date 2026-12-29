@@ -34,6 +34,7 @@ class ReplyStream:
 
     def __init__(self, text, intent="", confidence=0.0, delay=0.02,
                  kind="text", messages=None, fallback_text="", sources=None, request=None):
+        """A reply to show; delay makes the text appear piece by piece like typing."""
         self.full_text = text
         self.intent = intent
         self.confidence = confidence
@@ -46,6 +47,7 @@ class ReplyStream:
         self.sources = list(sources or [])      # documents the answer is based on (named after it)
 
     def __iter__(self):
+        """Yield the text word by word, pausing delay seconds between words."""
         for chunk in re.findall(r"\S+\s*|\s+", self.full_text):
             if self.delay:
                 time.sleep(self.delay)
@@ -56,6 +58,7 @@ class LocalBackend(ChatBackend):
     """Chat storage + the local assistant engine, for one user."""
 
     def __init__(self, db, user_id):
+        """Chat storage and the assistant engine for one user."""
         self.db = db
         self.user_id = user_id
         self.chats = db.chats          # only the chat methods of the database
@@ -67,6 +70,7 @@ class LocalBackend(ChatBackend):
         self.llm_enabled = LLM_ENABLED
 
     def _get_engine(self):
+        """Build the answer engine on first use."""
         if self._engine is None:
             from assistant.answers import AssistantEngine
 
@@ -108,6 +112,7 @@ class LocalBackend(ChatBackend):
         return self.chats.update_ai_chat_title(chat_id, title)
 
     def _check_owner(self, chat_id):
+        """The chat if it belongs to this user, else PermissionError."""
         chat = self.chats.get_ai_chat(chat_id)
         if chat is None or chat["user_id"] != self.user_id:
             raise PermissionError("That chat does not belong to this user")
@@ -171,6 +176,7 @@ class LocalBackend(ChatBackend):
         return ReplyStream(reply.text, reply.intent, reply.confidence, delay)
 
     def _knowledge(self):
+        """The knowledge base of documents, created on first use."""
         if self._kb is None:
             from knowledge.store import KnowledgeBase
 
@@ -178,6 +184,7 @@ class LocalBackend(ChatBackend):
         return self._kb
 
     def _is_manager(self):
+        """True when this user is a manager (managers may also read manager-only documents)."""
         user = self.users.get_user_by_id(self.user_id)
         return bool(user and user.get("role") == "manager")
 
@@ -225,6 +232,7 @@ class LocalBackend(ChatBackend):
         return self.llm_enabled and self._model_present()
 
     def _model_present(self):
+        """True when the online service (and so its language model) can be reached."""
         api = getattr(self.db, "api", None)
         return api is not None and api.signed_in and api.online
 

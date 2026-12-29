@@ -649,6 +649,7 @@ SUFFIXES_AR = ["", "", "", "؟", "?", " من فضلك"]
 
 
 def _is_arabic(text):
+    """True when the text contains Arabic letters."""
     return any("؀" <= ch <= "ۿ" for ch in text)
 
 
@@ -666,6 +667,9 @@ def _typo(word, rng):
 
 
 def _augment(text, intent, rng):
+    """Vary a training sentence (synonyms, dropped words, prefixes, endings, typos) so the model does not
+    memorise it.
+    """
     arabic = _is_arabic(text)
     if not arabic and intent != UNKNOWN and rng.random() < 0.6:
         text = _swap_synonym(text, rng)
@@ -704,6 +708,7 @@ _OFF_TEMPLATES = [
 
 
 def _off_topic(count, rng):
+    """Make sentences about other subjects for the 'unknown' class."""
     return [rng.choice(_OFF_TEMPLATES).replace("{t}", rng.choice(_OFF_TOPICS))
             for _ in range(count)]
 

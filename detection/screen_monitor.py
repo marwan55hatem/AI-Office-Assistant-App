@@ -89,6 +89,7 @@ class ScreenMonitor:
     """Reports what the user is currently looking at (window title only)."""
 
     def __init__(self):
+        """Prepare the active-window reader."""
         self.os = platform.system()
         self.last_title = ""
         self.last_category = SCREEN_IDLE

@@ -7,8 +7,10 @@ import { apiFetch, Offline } from "@/lib/server/session";
  * checked, so this cannot be used to reach anything else.
  */
 const ALLOWED = new Set(["reports", "users", "invites", "company", "meeting-requests", "notifications", "chat", "email-log"]);
+/** A path segment may only contain letters, digits, dash and underscore, so nothing can climb out of the allowed areas. */
 const SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** Pass an allowed request of the browser on to the API with the user's token, refreshing it when needed. */
 async function forward(request: Request, context: { params: Promise<{ path: string[] }> }) {
   const refused = crossSite(request);
   if (refused) return refused;

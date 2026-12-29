@@ -26,6 +26,7 @@ UNAUTHORIZED = HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in or the
 
 @dataclass
 class Principal:
+    """Who is calling: the user, the company, the role and the database session of the request."""
     user: User
     company_id: uuid.UUID
     role: str
@@ -33,12 +34,14 @@ class Principal:
 
     @property
     def is_manager(self) -> bool:
+        """True for a manager."""
         return self.role == "manager"
 
 
 def current_principal(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> Iterator[Principal]:
+    """Read the bearer token, check it and open the database session for that company (401 on any problem)."""
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise UNAUTHORIZED
     try:
@@ -53,6 +56,7 @@ def current_principal(
 
 
 def manager_principal(principal: Annotated[Principal, Depends(current_principal, scope="function")]) -> Principal:
+    """Like current_principal but refuses employees with 403."""
     if not principal.is_manager:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a manager can do this")
     return principal

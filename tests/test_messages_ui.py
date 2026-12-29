@@ -30,6 +30,7 @@ def msg(mid, sender, employee=ANNA, body=None, **extra):
 
 
 class FakeDb:
+    """A fake database with prepared chat history and conversations."""
     api = object()
 
     def __init__(self, history=None, conversations=None):

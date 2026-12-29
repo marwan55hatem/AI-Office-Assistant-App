@@ -20,6 +20,7 @@ RESULTS = []
 
 
 def check(label, ok, detail=""):
+    """Record and print one PASS or FAIL line."""
     RESULTS.append(bool(ok))
     print(("PASS  " if ok else "FAIL  ") + label + ((" | " + str(detail)[:300].replace("\n", " / ")) if not ok and detail else ""))
 
@@ -96,6 +97,7 @@ The salary band for a senior engineer is level L5 with a bonus multiplier of 1.4
 
 def main():
     # ---------------- text helpers ----------------
+    """Run the knowledge-base checks (text helpers, search, storage)."""
     check("stemming joins word forms", len({stem(w) for w in ("overfitting", "overfit", "overfits")}) == 1
           and stem("layers") == stem("layer") and stem("pooling") == stem("pool") and stem("convolutional") == stem("convolution"),
           [stem(w) for w in ("overfitting", "overfit", "layers", "pooling")])

@@ -27,6 +27,7 @@ $$;
 
 
 def upgrade() -> None:
+    """Create the password reset table, its security policy and the lookup function."""
     op.create_table('password_resets',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('company_id', sa.UUID(), nullable=False),
@@ -58,6 +59,7 @@ END $$;
 
 
 def downgrade() -> None:
+    """Remove the lookup function, the policy and the table."""
     op.execute("DROP FUNCTION IF EXISTS auth_find_password_reset(text)")
     op.execute("DROP POLICY IF EXISTS tenant_isolation ON password_resets")
     op.drop_index(op.f('ix_password_resets_company_id'), table_name='password_resets')

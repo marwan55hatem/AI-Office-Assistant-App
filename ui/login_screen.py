@@ -33,6 +33,7 @@ class LoginScreen(QWidget):
     signup_requested = pyqtSignal()
 
     def __init__(self, db=None, parent=None):
+        """The sign-in screen."""
         super().__init__(parent)
         self.db = db
         self._build_ui()
@@ -41,6 +42,7 @@ class LoginScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the page around the sign-in card."""
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 12, 24, 12)
         outer.addStretch(1)
@@ -48,6 +50,7 @@ class LoginScreen(QWidget):
         outer.addStretch(1)
 
     def _build_card(self):
+        """Build the card with the e-mail and password fields, the keep-me-signed-in box and the buttons."""
         card, layout = build_auth_card(self, margins=(48, 28, 48, 30))
         add_brand(layout, "bot", "Desktop AI Office Assistant", "Sign in to continue", wrap_title=True)
         layout.addSpacing(theme.SP_4)
@@ -97,14 +100,17 @@ class LoginScreen(QWidget):
     #  Logic
     # ------------------------------------------------------------------ #
     def _show_error(self, message):
+        """Show a problem under the form."""
         self.error_label.setText(message)
         self.error_label.setVisible(True)
 
     def _clear_error(self):
+        """Hide the problem text."""
         self.error_label.clear()
         self.error_label.setVisible(False)
 
     def _on_login(self):
+        """Check the fields and sign in; on success tell the window the user's role."""
         identifier = self.username_input.text().strip()
         password = self.password_input.text()      # passwords are used exactly as typed
 

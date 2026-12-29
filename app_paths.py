@@ -29,6 +29,7 @@ APP_ICON = os.path.join(ASSETS_DIR, "icons", "app.ico")
 
 
 def _user_data_dir():
+    """The folder for the user's data (OFFICE_DATA_DIR, or the Windows application-data folder)."""
     override = os.environ.get("OFFICE_DATA_DIR")
     if override:
         return override

@@ -16,6 +16,7 @@ from app.services.email.outbox import queue_email
 
 def notify(session: Session, company_id: uuid.UUID, user: User, kind: str, title: str, body: str | None = None,
            link: str | None = None, email_template: str | None = None, payload: dict | None = None) -> Notification:
+    """Create an in-app notification and queue the matching e-mail."""
     row = NotificationRepository(session, company_id).add(user_id=user.id, kind=kind, title=title[:200],
                                                           body=body[:1000] if body else None, link=link)
     if email_template and user.status == "active":

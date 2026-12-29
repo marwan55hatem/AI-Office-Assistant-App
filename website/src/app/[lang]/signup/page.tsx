@@ -5,11 +5,13 @@ import { SignUpForm } from "@/components/auth-forms";
 import { getDictionary, hasLocale } from "@/lib/i18n";
 import { alternates, pageLocale } from "@/lib/page";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/signup">): Promise<Metadata> {
   const { lang } = await params;
   return hasLocale(lang) ? { title: getDictionary(lang).auth.signUpTitle, alternates: alternates(lang, "/signup") } : {};
 }
 
+/** The page where a company owner or an employee creates an account. */
 export default async function SignUp({ params }: PageProps<"/[lang]/signup">) {
   const { lang, t } = await pageLocale(params);
   return (

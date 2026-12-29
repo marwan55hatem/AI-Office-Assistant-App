@@ -29,10 +29,12 @@ def safe_cell(value):
 
 
 def _report(bundle) -> dict:
+    """The report of the bundle: the employee's, or the team overview."""
     return bundle["employee"] or bundle["overview"]
 
 
 def _summary_rows(report) -> list:
+    """The summary rows (totals, change, tasks) shared by the CSV and the PDF."""
     totals, previous, change = report["totals"], report["previous"], report["change"]
     tasks, previous_tasks = report["tasks"], report["previous_tasks"]
     rows = [
@@ -50,6 +52,7 @@ def _summary_rows(report) -> list:
 
 
 def write_csv(path: str, bundle: dict) -> None:
+    """Write the report to a CSV file that opens in Excel."""
     report = _report(bundle)
     rng, before = report["range"], report["previous_range"]
     with open(path, "w", newline="", encoding="utf-8-sig") as handle:
@@ -112,6 +115,7 @@ def write_csv(path: str, bundle: dict) -> None:
 
 # ---------------------------------------------------------------- PDF
 def _arrow(value, good_when_up=True, suffix=" pts"):
+    """A change as text with an up or down arrow; 'n/a' when there is nothing to compare."""
     if value is None:
         return "no earlier data", "muted"
     if abs(value) < 0.05:
@@ -174,11 +178,13 @@ def write_pdf(path: str, bundle: dict, charts: dict) -> int:
     tones = {"good": QColor("#15803D"), "bad": QColor("#B91C1C"), "muted": muted}
 
     def font(points, bold=False):
+        """A font of a size, optionally bold."""
         f = QFont("Segoe UI", int(points))
         f.setBold(bold)
         painter.setFont(f)
 
     def footer():
+        """Draw the footer with the page number."""
         font(8)
         painter.setPen(muted)
         painter.drawText(QRectF(margin, height - margin + 10, inner, 30), Qt.AlignLeft | Qt.AlignVCenter,
@@ -187,6 +193,7 @@ def write_pdf(path: str, bundle: dict, charts: dict) -> int:
                          f"Page {state['page']}")
 
     def need(space):
+        """Start a new page when less than space is left."""
         if state["y"] + space > height - margin:
             footer()
             writer.newPage()
@@ -194,6 +201,7 @@ def write_pdf(path: str, bundle: dict, charts: dict) -> int:
             state["y"] = margin
 
     def heading(text, size=13):
+        """Draw a section heading."""
         need(70)
         font(size, True)
         painter.setPen(ink)

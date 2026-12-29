@@ -14,6 +14,7 @@ class InputMonitor:
     """Reports seconds since the last keyboard/mouse input (Windows)."""
 
     def __init__(self):
+        """Prepare to measure how long the keyboard and mouse have been idle."""
         self.os = platform.system()
         self._last_info = None
         self._LASTINPUTINFO = None

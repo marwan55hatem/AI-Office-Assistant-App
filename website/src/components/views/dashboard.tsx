@@ -10,12 +10,15 @@ import { fill, type Dict } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any -- report payloads are large, read-only JSON */
 type Report = any;
 
+/** Rows per page of the employee table. */
 const PAGE = 10;
 
+/** A date as YYYY-MM-DD in local time. */
 function iso(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** The first and last day of a period: the last 7 days (default), the last 30 days, or the month so far. */
 export function periodRange(period: string, today = new Date()): [string, string] {
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (period === "30d") return [iso(new Date(end.getTime() - 29 * 864e5)), iso(end)];
@@ -23,18 +26,21 @@ export function periodRange(period: string, today = new Date()): [string, string
   return [iso(new Date(end.getTime() - 6 * 864e5)), iso(end)];
 }
 
+/** Hours as text, for example "1h 05m". */
 export function hoursText(hours: number) {
   const minutes = Math.round(hours * 60);
   const h = Math.floor(minutes / 60), m = minutes % 60;
   return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
 }
 
+/** A short date label, such as "5 Nov", in the visitor's language. */
 function dayLabel(value: string, lang: string) {
   const [y, mo, d] = value.split("-").map(Number);
   return new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : "en", { day: "numeric", month: "short" })
     .format(new Date(y, mo - 1, d));
 }
 
+/** The text and colour of a change against the previous period; green when the change is the good direction. */
 function delta(t: Dict, value: number | null, goodWhenUp: boolean, unit: string): [string, string] {
   if (value === null || value === undefined) return [t.dashboard.noEarlier, "tone-muted"];
   if (Math.abs(value) < 0.05) return [t.dashboard.noChange, "tone-muted"];
@@ -42,6 +48,7 @@ function delta(t: Dict, value: number | null, goodWhenUp: boolean, unit: string)
   return [`${up ? "▲" : "▼"} ${Math.abs(value)}${unit}`, up === goodWhenUp ? "tone-good" : "tone-bad"];
 }
 
+/** One CSV cell; text that a spreadsheet could read as a formula gets a leading quote. */
 function csvCell(value: unknown) {
   const text = String(value ?? "");
   const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;   // never a spreadsheet formula
@@ -63,6 +70,7 @@ async function fetchReport(range: [string, string], employee: string, offset: nu
   return overview.ok && trend.ok ? { report: overview.data, trends: trend.data } : null;
 }
 
+/** The Reports page of the web app: filters, tiles, charts and the employee table with CSV export. */
 export function DashboardView() {
   const { t, lang } = useApp();
   const d = t.dashboard;

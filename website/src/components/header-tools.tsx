@@ -17,15 +17,18 @@ export function NavLink({ href, children }: { href: string; children: React.Reac
   );
 }
 
+/** The theme in use, read from the page. */
 function readTheme(): "light" | "dark" {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
+/** Tell the theme button when the theme changes. */
 function subscribeTheme(callback: () => void) {
   window.addEventListener("oa-theme", callback);
   return () => window.removeEventListener("oa-theme", callback);
 }
 
+/** The sun icon of the theme button. */
 function SunIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -34,6 +37,7 @@ function SunIcon() {
   );
 }
 
+/** The moon icon of the theme button. */
 function MoonIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

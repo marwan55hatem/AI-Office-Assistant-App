@@ -41,12 +41,14 @@ BUDGET_MESSAGE = "Your company has used today's AI allowance. It resets at midni
 
 
 class ChatRequest(BaseModel):
+    """Body of an AI Chat question: the conversation and the question."""
     model_config = ConfigDict(extra="forbid")
     chat_id: uuid.UUID
     question: Annotated[str, Field(min_length=1, max_length=4000)]
 
 
 class StatusOut(BaseModel):
+    """Whether the language model is available, and the day's limit."""
     available: bool
     model: str | None
     provider: str
@@ -64,15 +66,18 @@ NEVER_SENT = ["your tasks, deadlines and calendar", "work sessions, timers and t
 
 
 def _today():
+    """Today's date in UTC."""
     return datetime.now(UTC).date()
 
 
 def _tokens_used(session, company_id) -> int:
+    """Tokens the company used today."""
     row = session.scalars(select(AIUsage).where(AIUsage.company_id == company_id, AIUsage.day == _today())).first()
     return (row.tokens_in + row.tokens_out) if row else 0
 
 
 def _record_usage(company_id, usage: Usage) -> None:
+    """Add the tokens of an answer to the company's usage for today."""
     with transaction(company_id) as session:
         statement = insert(AIUsage).values(company_id=company_id, day=_today(), requests=1,
                                            tokens_in=usage.prompt_tokens, tokens_out=usage.completion_tokens)
@@ -84,6 +89,7 @@ def _record_usage(company_id, usage: Usage) -> None:
 
 @router.get("/status", response_model=StatusOut)
 def ai_status(principal: CurrentUser):
+    """Tell the app whether the model can answer and how much of the daily limit is left."""
     settings = get_settings()
     model = get_chat_model()
     return StatusOut(available=model is not None, model=model.name if model else None, provider="Groq",
@@ -111,6 +117,7 @@ def _history_pairs(session, company_id, chat_id, question, limit):
 
 
 def _passages(session, company_id, question, is_manager):
+    """The document passages that best match the question; employees only search documents meant for everyone."""
     query = DocumentRepository(session, company_id).query()
     if not is_manager:
         query = query.where(Document.visibility == "everyone")       # applied before searching
@@ -121,6 +128,7 @@ def _passages(session, company_id, question, is_manager):
 
 
 def _event(**data) -> str:
+    """One server-sent event line carrying JSON."""
     return "data: " + json.dumps(data, ensure_ascii=False) + "\n\n"
 
 
@@ -158,6 +166,7 @@ def chat(body: ChatRequest,
         sources = list(dict.fromkeys(hit.filename for hit in hits))
 
     def events():
+        """Generator that streams the answer to the browser or desktop piece by piece, then the sources."""
         usage = None
         try:
             for kind, value in model.stream(messages, settings.ai_max_output_tokens):

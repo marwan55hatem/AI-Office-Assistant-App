@@ -15,12 +15,14 @@ class AIWorker(QThread):
     failed = pyqtSignal(str)           # user-facing error message
 
     def __init__(self, fn, *args, **kwargs):
+        """Keep the function and its arguments."""
         super().__init__()
         self._fn = fn
         self._args = args
         self._kwargs = kwargs
 
     def run(self):
+        """Call the function and emit its result, or the error."""
         try:
             result = self._fn(*self._args, **self._kwargs)
             self.finished_ok.emit(result if isinstance(result, str) else str(result))

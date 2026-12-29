@@ -19,11 +19,13 @@ from app.core.config import get_settings
 
 @lru_cache
 def get_engine() -> Engine:
+    """The database engine; dead connections are detected before use."""
     return create_engine(get_settings().database_url, pool_pre_ping=True)
 
 
 @lru_cache
 def _session_factory() -> sessionmaker:
+    """Create sessions that keep their objects usable after a commit."""
     return sessionmaker(bind=get_engine(), expire_on_commit=False)
 
 
@@ -57,6 +59,7 @@ def after_commit(session: Session, callback) -> None:
 
 @event.listens_for(Session, "after_commit")
 def _run_after_commit(session: Session) -> None:
+    """After a successful commit, run the callbacks that were registered for it (such as live pushes)."""
     for callback in session.info.pop("after_commit", []):
         try:
             callback()
@@ -66,4 +69,5 @@ def _run_after_commit(session: Session) -> None:
 
 @event.listens_for(Session, "after_rollback")
 def _drop_after_commit(session: Session) -> None:
+    """After a rollback, forget those callbacks: nothing happened, so nothing is announced."""
     session.info.pop("after_commit", None)

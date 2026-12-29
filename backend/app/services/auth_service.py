@@ -19,6 +19,7 @@ class AuthError(Exception):
     """A failure the client is told about. ``status`` is the HTTP status to use."""
 
     def __init__(self, message: str, status: int = 400):
+        """A sign-in or sign-up problem with the HTTP status to answer with."""
         super().__init__(message)
         self.status = status
 
@@ -28,10 +29,12 @@ _CODE_ALPHABET = string.ascii_uppercase + string.digits
 
 
 def _join_code() -> str:
+    """A random 8-character code that employees use to join the company."""
     return "".join(secrets.choice(_CODE_ALPHABET) for _ in range(8))
 
 
 def _issue_tokens(session, user: models.User) -> dict:
+    """Create an access token and a refresh token (recorded in the database so it can be revoked)."""
     settings = get_settings()
     jti = uuid.uuid4()
     repos.RefreshTokenRepository(session, user.company_id).add(
@@ -45,6 +48,7 @@ def _issue_tokens(session, user: models.User) -> dict:
 
 
 def register_company(company_name: str, owner_name: str, email: str, password: str) -> dict:
+    """Create a company with its first manager and sign them in."""
     company_id = uuid.uuid4()
     password_hash = security.hash_password(password)
     try:
@@ -66,6 +70,7 @@ def register_company(company_name: str, owner_name: str, email: str, password: s
 
 
 def login(email: str, password: str) -> dict:
+    """Check the e-mail and password and sign the user in; the same error for a wrong e-mail or password."""
     with transaction() as session:
         found = repos.find_login(session, email)
         if not security.verify_password(found.password_hash if found else None, password):
@@ -120,6 +125,7 @@ def refresh(refresh_token: str) -> dict:
 
 
 def logout(refresh_token: str) -> None:
+    """Revoke the refresh token; an unknown token is ignored."""
     try:
         claims = security.decode_token(refresh_token, security.REFRESH)
     except security.TokenError:
@@ -166,6 +172,7 @@ RESET_INVALID = "This link is invalid or has expired. Ask for a new one."
 
 
 def _token_hash(token: str) -> str:
+    """Hex SHA-256 of a token."""
     return hashlib.sha256(token.encode()).hexdigest()
 
 

@@ -41,6 +41,7 @@ class Detector:
     def __init__(self, model_name=DEFAULT_MODEL, device=None):
         # Imported here (not at module import time) so a missing torch/ultralytics
         # cannot break the whole application.
+        """Load the YOLO model on the GPU when there is one, otherwise the CPU."""
         try:
             import torch
             from ultralytics import YOLO

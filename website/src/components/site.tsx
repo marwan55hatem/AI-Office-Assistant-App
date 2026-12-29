@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HeaderTools, MenuToggle, NavLink } from "@/components/header-tools";
 import type { Dict, Locale } from "@/lib/i18n";
 
+/** Address of the project's GitHub repository. */
 export const REPO = "https://github.com/marwan55hatem/AI-Office-Assistant-App";
 
 /** The design's logo mark: two circles. */
@@ -16,6 +17,7 @@ export function LogoMark() {
   );
 }
 
+/** The GitHub logo. */
 export function GitHubIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -24,6 +26,7 @@ export function GitHubIcon() {
   );
 }
 
+/** The download arrow icon. */
 export function DownloadIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -41,6 +44,7 @@ export function External({ href, className, children, t }: { href: string; class
   );
 }
 
+/** Top bar: logo, links, the language and theme tools, and Sign in or Dashboard. */
 export function SiteHeader({ lang, t, signedIn }: { lang: Locale; t: Dict; signedIn: boolean }) {
   const links: [string, string][] = [
     [`/${lang}#features`, t.nav.features],
@@ -77,6 +81,7 @@ export function SiteHeader({ lang, t, signedIn }: { lang: Locale; t: Dict; signe
   );
 }
 
+/** Bottom bar of every page. */
 export function SiteFooter({ t }: { t: Dict }) {
   return (
     <footer className="site-footer">
@@ -88,6 +93,7 @@ export function SiteFooter({ t }: { t: Dict }) {
   );
 }
 
+/** Page heading with an optional lead paragraph. */
 export function PageTitle({ title, lead }: { title: string; lead?: string }) {
   return (
     <div className="page-title">

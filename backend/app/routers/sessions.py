@@ -35,6 +35,7 @@ class AppIn(BaseModel):
 
 
 class SessionIn(BaseModel):
+    """A session in a sync upload: its times, its counters and the time per application."""
     model_config = ConfigDict(extra="forbid")
     apps: Annotated[list[AppIn], Field(max_length=60)] = []
     id: uuid.UUID
@@ -50,6 +51,7 @@ class SessionIn(BaseModel):
 
 
 class EventIn(BaseModel):
+    """An event in a sync upload; the client creates its id, so a resend is recognised."""
     model_config = ConfigDict(extra="forbid")
     id: uuid.UUID
     session_id: uuid.UUID
@@ -59,17 +61,20 @@ class EventIn(BaseModel):
 
 
 class SyncBatch(BaseModel):
+    """One upload from the desktop outbox: sessions and events."""
     model_config = ConfigDict(extra="forbid")
     sessions: Annotated[list[SessionIn], Field(max_length=50)] = []
     events: Annotated[list[EventIn], Field(max_length=1000)] = []
 
 
 class SyncResult(BaseModel):
+    """How many sessions and events the server stored."""
     sessions: int
     events: int
 
 
 class SessionOut(BaseModel):
+    """A session as the API returns it."""
     id: uuid.UUID
     user_id: uuid.UUID
     full_name: str
@@ -86,6 +91,7 @@ class SessionOut(BaseModel):
 
 
 class EventOut(BaseModel):
+    """A session event as the API returns it."""
     id: int
     session_id: uuid.UUID
     event_type: str
@@ -98,11 +104,13 @@ COUNTERS = ("focus_seconds", "distraction_seconds", "away_seconds",
 
 
 def is_running(row: WorkSession, now: datetime | None = None) -> bool:
+    """True when the session has not ended and the client reported within the live window."""
     now = now or datetime.now(UTC)
     return row.ended_at is None and row.last_seen_at is not None and now - row.last_seen_at <= LIVE_WINDOW
 
 
 def session_out(row: WorkSession, names) -> SessionOut:
+    """Shape a session row for the API, with the employee's name."""
     user = names.get(row.user_id)
     return SessionOut(id=row.id, user_id=row.user_id, full_name=user.full_name if user else "",
                       local_date=row.local_date, started_at=row.started_at, ended_at=row.ended_at,
@@ -189,6 +197,7 @@ def history(principal: CurrentUser, user_id: uuid.UUID | None = None,
 
 
 def _visible_session(principal, session_id: uuid.UUID) -> WorkSession:
+    """A session the caller may read (managers any, employees their own), else a 404."""
     row = SessionRepository(principal.session, principal.company_id).get(session_id)
     if row is None or (not principal.is_manager and row.user_id != principal.user.id):
         raise NOT_FOUND
@@ -197,11 +206,13 @@ def _visible_session(principal, session_id: uuid.UUID) -> WorkSession:
 
 @router.get("/{session_id}", response_model=SessionOut)
 def get_session(session_id: uuid.UUID, principal: CurrentUser):
+    """One session."""
     return session_out(_visible_session(principal, session_id), user_names(principal))
 
 
 @router.get("/{session_id}/events", response_model=list[EventOut])
 def session_events(session_id: uuid.UUID, principal: CurrentUser):
+    """The events of one session in the order they happened."""
     _visible_session(principal, session_id)
     events = EventRepository(principal.session, principal.company_id)
     # events recorded in the same instant keep the order they were sent in

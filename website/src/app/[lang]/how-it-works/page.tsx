@@ -6,11 +6,13 @@ import { PageTitle } from "@/components/site";
 import { getDictionary, hasLocale } from "@/lib/i18n";
 import { alternates, pageLocale } from "@/lib/page";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/how-it-works">): Promise<Metadata> {
   const { lang } = await params;
   return hasLocale(lang) ? { title: getDictionary(lang).how.title, alternates: alternates(lang, "/how-it-works") } : {};
 }
 
+/** The How it works page. */
 export default async function HowItWorks({ params }: PageProps<"/[lang]/how-it-works">) {
   const { lang, t } = await pageLocale(params);
   return (

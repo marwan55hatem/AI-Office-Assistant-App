@@ -27,6 +27,7 @@ def list_users(principal: CurrentManager,
                status_filter: Literal["pending", "active", "disabled"] | None = Query(None, alias="status"),
                role: Literal["manager", "employee"] | None = None,
                limit: int = Query(500, ge=1, le=2000), offset: int = Query(0, ge=0)):
+    """Manager: the users of the company, optionally filtered by status and role."""
     users = UserRepository(principal.session, principal.company_id)
     conditions = [User.status == status_filter] if status_filter else []
     if role:
@@ -49,6 +50,7 @@ def update_preferences(body: PreferencesUpdate, principal: CurrentUser):
 
 @router.get("/users/{user_id}", response_model=UserOut)
 def get_user(user_id: uuid.UUID, principal: CurrentUser):
+    """One user; employees may only read themselves."""
     if not principal.is_manager and user_id != principal.user.id:
         raise NOT_FOUND                       # employees see only themselves
     user = UserRepository(principal.session, principal.company_id).get(user_id)
@@ -59,6 +61,7 @@ def get_user(user_id: uuid.UUID, principal: CurrentUser):
 
 @router.post("/users/{user_id}/approve", response_model=UserOut)
 def approve_user(user_id: uuid.UUID, principal: CurrentManager):
+    """Manager: activate a user who is waiting for approval."""
     users = UserRepository(principal.session, principal.company_id)
     user = users.get(user_id)
     if user is None:
@@ -70,6 +73,7 @@ def approve_user(user_id: uuid.UUID, principal: CurrentManager):
 
 @router.patch("/users/{user_id}/status", response_model=UserOut)
 def set_user_status(user_id: uuid.UUID, body: UserStatusChange, principal: CurrentManager):
+    """Manager: activate or disable a user; disabling also revokes their sign-ins."""
     users = UserRepository(principal.session, principal.company_id)
     user = users.get(user_id)
     if user is None:
@@ -84,6 +88,7 @@ def set_user_status(user_id: uuid.UUID, body: UserStatusChange, principal: Curre
 
 @router.post("/invites", response_model=InviteOut, status_code=status.HTTP_201_CREATED)
 def create_invite(body: InviteCreate, principal: CurrentManager):
+    """Manager: create an invite link; the token is shown once."""
     token = security.new_token()
     invite = InviteRepository(principal.session, principal.company_id).add(
         email=body.email, token_hash=security.sha256(token), created_by=principal.user.id,
@@ -93,12 +98,14 @@ def create_invite(body: InviteCreate, principal: CurrentManager):
 
 @router.get("/invites", response_model=list[InviteOut])
 def list_invites(principal: CurrentManager):
+    """Manager: invites that have not been used."""
     invites = InviteRepository(principal.session, principal.company_id).list(order_by=InviteRepository.model.created_at)
     return [InviteOut(id=i.id, email=i.email, expires_at=i.expires_at) for i in invites if i.used_at is None]
 
 
 @router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
 def revoke_invite(invite_id: uuid.UUID, principal: CurrentManager):
+    """Manager: cancel an invite."""
     invites = InviteRepository(principal.session, principal.company_id)
     invite = invites.get(invite_id)
     if invite is None:
@@ -108,6 +115,7 @@ def revoke_invite(invite_id: uuid.UUID, principal: CurrentManager):
 
 @router.get("/company", response_model=CompanyOut)
 def get_company(principal: CurrentManager):
+    """Manager: the company, including its join code."""
     return CompanyRepository(principal.session, principal.company_id).get()
 
 

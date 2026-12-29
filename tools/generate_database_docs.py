@@ -43,16 +43,19 @@ MIGRATIONS = [
 
 
 def first_line(function):
+    """The first line of a function's docstring."""
     doc = inspect.getdoc(function) or ""
     return doc.splitlines()[0] if doc else ""
 
 
 def signature_of(function):
+    """A function's signature as text, without self."""
     text = str(inspect.signature(function)).replace("(self, ", "(").replace("(self)", "()")
     return text
 
 
 def main():
+    """Generate the database documentation from the methods of DatabaseManager."""
     folder = tempfile.mkdtemp()
     db = DatabaseManager(os.path.join(folder, "doc.db"))
     out = []

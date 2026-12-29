@@ -62,6 +62,7 @@ class TrayNotifier(QObject):
     """Shows today's events and due / overdue tasks as tray notifications."""
 
     def __init__(self, db, parent=None):
+        """Check for new notifications and show them as Windows tray messages."""
         super().__init__(parent)
         self.db = db
         self.user_id = None
@@ -200,6 +201,7 @@ class TrayNotifier(QObject):
             QTimer.singleShot(STAGGER_MS, self._flush_next)
 
     def _flush_next(self):
+        """Show the next queued notification."""
         self._flushing = False
         if self.user_id is not None:
             self._flush()

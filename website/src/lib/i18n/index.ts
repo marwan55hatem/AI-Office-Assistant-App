@@ -7,14 +7,17 @@ export const defaultLocale: Locale = "en";
 
 const dictionaries: Record<Locale, Dict> = { en, ar };
 
+/** True when the text is one of the supported languages. */
 export function hasLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value);
 }
 
+/** The text dictionary of a language. */
 export function getDictionary(locale: Locale): Dict {
   return dictionaries[locale];
 }
 
+/** Text direction of a language: Arabic is written right to left. */
 export function dir(locale: Locale): "rtl" | "ltr" {
   return locale === "ar" ? "rtl" : "ltr";
 }

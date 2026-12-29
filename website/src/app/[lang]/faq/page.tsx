@@ -4,11 +4,13 @@ import { PageTitle, REPO } from "@/components/site";
 import { getDictionary, hasLocale } from "@/lib/i18n";
 import { alternates, pageLocale } from "@/lib/page";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/faq">): Promise<Metadata> {
   const { lang } = await params;
   return hasLocale(lang) ? { title: getDictionary(lang).faq.title, alternates: alternates(lang, "/faq") } : {};
 }
 
+/** The FAQ page. */
 export default async function Faq({ params }: PageProps<"/[lang]/faq">) {
   const { t } = await pageLocale(params);
   return (

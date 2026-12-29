@@ -69,6 +69,7 @@ class ChatInput(QPlainTextEdit):
     history_down = pyqtSignal()
 
     def __init__(self, parent=None):
+        """The message box of AI Chat: grows with the text and recalls earlier messages with the Up key."""
         super().__init__(parent)
         self.recalling = False          # the text is an earlier message brought back with Up
         self._programmatic = False
@@ -81,6 +82,7 @@ class ChatInput(QPlainTextEdit):
         self._fit_height()
 
     def _on_text_changed(self):
+        """Typing ends 'recall' mode and resizes the box."""
         if not self._programmatic:
             self.recalling = False      # the user typed: no longer "browsing history"
 
@@ -93,6 +95,7 @@ class ChatInput(QPlainTextEdit):
         self.recalling = bool(text)
 
     def keyPressEvent(self, event):
+        """Enter sends, Shift+Enter adds a line, Up and Down move through earlier messages."""
         key, plain = event.key(), not event.modifiers()
         if key in (Qt.Key_Return, Qt.Key_Enter) and not event.modifiers() & Qt.ShiftModifier:
             self.submitted.emit()
@@ -106,10 +109,12 @@ class ChatInput(QPlainTextEdit):
         super().keyPressEvent(event)
 
     def showEvent(self, event):
+        """Resize the box once the real font is known."""
         super().showEvent(event)
         self._fit_height()          # the real font is known only once the widget is shown
 
     def _fit_height(self):
+        """Set the height to the number of lines, between one line and a maximum."""
         line = self.fontMetrics().lineSpacing()
         # a plain-text document reports its height in *lines* (wrapped ones included)
         total = int(self.document().size().height())
@@ -124,6 +129,7 @@ class ChatListItem(QWidget):
     WIDTH = LIST_WIDTH - 12
 
     def __init__(self, chat, parent=None):
+        """One conversation in the list: its title and when it was last used."""
         super().__init__(parent)
         self.setFixedWidth(self.WIDTH)
         layout = QVBoxLayout(self)
@@ -207,6 +213,7 @@ class AIChatScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the page: the list of conversations on the left and the open chat on the right."""
         root = QHBoxLayout(self)
         root.setContentsMargins(theme.SP_5, theme.SP_5, theme.SP_5, theme.SP_5)
         root.setSpacing(theme.SP_4)
@@ -214,6 +221,7 @@ class AIChatScreen(QWidget):
         root.addWidget(self._build_right(), 1)
 
     def _build_left(self):
+        """Build the left side: the New chat button and the list of conversations."""
         column = QWidget()
         column.setFixedWidth(LIST_WIDTH)
         layout = QVBoxLayout(column)
@@ -245,6 +253,7 @@ class AIChatScreen(QWidget):
         return column
 
     def _build_right(self):
+        """Build the right side: the model badge, the messages and the message box."""
         card = QFrame()
         card.setObjectName("Card")
         theme.apply_card_shadow(card)
@@ -326,6 +335,7 @@ class AIChatScreen(QWidget):
         return card
 
     def _set_shortcuts(self):
+        """Ctrl+N starts a new chat; Ctrl+L puts the cursor in the message box."""
         self.shortcut_new = QShortcut(QKeySequence("Ctrl+N"), self, activated=self._on_new_chat)
         self.shortcut_focus = QShortcut(QKeySequence("Ctrl+L"), self, activated=self.input.setFocus)
 
@@ -347,9 +357,11 @@ class AIChatScreen(QWidget):
         self._reload_list(self.current_chat_id)
 
     def _welcome_text(self):
+        """The first message of an empty chat (with the manager questions for managers)."""
         return WELCOME % (WELCOME_MANAGER if self.user.get("role") == "manager" else "")
 
     def _reload_list(self, select_id=None):
+        """Reload the conversation list and select the given chat, or the newest."""
         chats = self.client.list_chats()
         self.chat_list.blockSignals(True)
         self.chat_list.clear()
@@ -381,6 +393,7 @@ class AIChatScreen(QWidget):
         return chat_id is not None and getattr(self, "_shown_chat_id", None) != chat_id
 
     def _on_item_changed(self, item, _previous):
+        """Open the conversation that was selected in the list."""
         if item is None or self._generating:
             return
         chat_id = item.data(Qt.UserRole)
@@ -388,6 +401,7 @@ class AIChatScreen(QWidget):
             self._open_chat(chat_id)
 
     def _on_list_menu(self, position):
+        """Right-click menu of a conversation: rename or delete."""
         item = self.chat_list.itemAt(position)
         if item is None or self._generating:
             return
@@ -427,6 +441,7 @@ class AIChatScreen(QWidget):
             self._open_chat(None)
 
     def _on_new_chat(self):
+        """Create a conversation and show it empty."""
         if self.client is None or self._generating:
             return
         chat = self.client.new_chat()
@@ -437,6 +452,7 @@ class AIChatScreen(QWidget):
     #  Conversation view
     # ------------------------------------------------------------------ #
     def _clear_bubbles(self):
+        """Remove every message bubble from the screen."""
         for index in reversed(range(self.messages.count())):
             item = self.messages.itemAt(index)
             widget = item.widget()
@@ -486,6 +502,7 @@ class AIChatScreen(QWidget):
         return int(self.scroll.viewport().width() * 0.72) - 60
 
     def resizeEvent(self, event):
+        """Re-wrap the bubbles to the new width."""
         super().resizeEvent(event)
         limit = self._text_limit()
         for bubble in self.findChildren(ChatBubble):
@@ -509,6 +526,7 @@ class AIChatScreen(QWidget):
     #  Sending and "typing" the reply
     # ------------------------------------------------------------------ #
     def _on_send_clicked(self):
+        """The send button doubles as Stop while an answer is being written."""
         if self._generating:
             self.stop_generation()
         else:
@@ -522,6 +540,7 @@ class AIChatScreen(QWidget):
         self._on_send()
 
     def _on_send(self):
+        """Send the question: show it, then answer from the app's own data or with the language model."""
         if self._generating or self.client is None:
             return
         text = self.input.toPlainText().strip()
@@ -583,16 +602,19 @@ class AIChatScreen(QWidget):
         return "Thinking (CPU mode — this can take a minute)" if device == "cpu" else "Thinking"
 
     def _on_load_finished(self):
+        """The model finished loading (or failed or was stopped): update the model badge."""
         self._loading = False             # also when the load was stopped or failed
         self._update_model_badge()
 
     def _on_model_loaded(self, worker, device="cuda"):
+        """The model is ready: show the 'thinking' text and start generating the answer."""
         if worker is not self._worker or self._reply is None:       # stopped meanwhile
             return
         self._think_label = self._thinking_label(device)
         self._run_generation(self._reply)
 
     def _run_generation(self, reply):
+        """Start the background worker that writes the answer piece by piece."""
         worker = self.models.create_generate_worker(
             reply.request if reply.request is not None else reply.messages, self)
         worker.piece.connect(lambda text, w=worker: self._on_llm_piece(w, text))
@@ -603,6 +625,7 @@ class AIChatScreen(QWidget):
         worker.start()
 
     def _on_llm_piece(self, worker, text):
+        """Append a piece of the answer to the bubble; ignored when it belongs to a stopped worker."""
         if worker is not self._worker or self._bubble is None:
             return
         if self._bubble.thinking:                  # first words: leave the "Thinking..." look
@@ -613,6 +636,7 @@ class AIChatScreen(QWidget):
         self._scroll_to_bottom()
 
     def _on_llm_done(self, worker, stopped):
+        """The model finished its answer: keep the sources the server used and release the screen."""
         if worker is not self._worker or not self._generating:
             return
         self._worker = None
@@ -652,6 +676,7 @@ class AIChatScreen(QWidget):
             theme.repolish(self.model_badge)
 
     def _unload_idle_model(self):
+        """Free the model's memory after a period without use, unless an answer is being written."""
         if self._generating:
             return
         self.models.unload_if_idle()
@@ -693,6 +718,7 @@ class AIChatScreen(QWidget):
             self._finish(stopped=True)
 
     def _finish(self, stopped):
+        """Stop the timers and return to the idle state."""
         self._timer.stop()
         self._start_timer.stop()
         self._think_timer.stop()
@@ -721,6 +747,7 @@ class AIChatScreen(QWidget):
         self.input.setFocus()
 
     def _set_generating(self, busy):
+        """Switch the screen between 'writing an answer' (input locked) and idle."""
         self._generating = busy
         self.input.setEnabled(not busy)
         self.chat_list.setEnabled(not busy)

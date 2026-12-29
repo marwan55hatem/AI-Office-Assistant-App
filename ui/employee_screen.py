@@ -77,6 +77,9 @@ class SessionPage(QWidget):
     """Camera + counters + START/STOP session (the previous main screen)."""
 
     def __init__(self, user=None, db=None, parent=None):
+        """The employee's Session page: start or stop a work session with the camera and screen detection, and
+        see live results.
+        """
         super().__init__(parent)
         self.user = user or {"id": 2, "full_name": "Marwan Hatem"}
         self.db = db
@@ -119,6 +122,7 @@ class SessionPage(QWidget):
     def _build_ui(self):
         # The shell's sidebar replaces the old top navbar and bottom nav, so the
         # page is just the camera column plus the statistics card.
+        """Build the page from its left and right columns."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -127,6 +131,7 @@ class SessionPage(QWidget):
 
 
     def _build_content(self):
+        """Build the two-column body of the page."""
         content = QHBoxLayout()
         content.setContentsMargins(theme.SP_6, theme.SP_5, theme.SP_6, theme.SP_4)
         content.setSpacing(theme.SP_5)
@@ -136,6 +141,7 @@ class SessionPage(QWidget):
 
 
     def _build_left_column(self):
+        """Left column: the camera preview and the Start/Stop button."""
         column = QWidget()
         layout = QVBoxLayout(column)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -214,6 +220,7 @@ class SessionPage(QWidget):
 
 
     def _build_right_column(self):
+        """Right column: the timers, the detection badges and the screen activity bars."""
         card = QFrame()
         card.setObjectName("Card")
         card.setMinimumWidth(390)
@@ -440,6 +447,7 @@ class SessionPage(QWidget):
 
 
     def _reset_badges(self):
+        """Put every detection badge and bar back to its idle look."""
         self._set_badge(self.person_badge, PERSON_IDLE_TEXT, theme.TEXT_MUTED)
         self._set_badge(self.phone_badge, PHONE_IDLE_TEXT, theme.TEXT_MUTED)
         self._set_badge(self.idle_badge, INPUT_IDLE_TEXT, theme.TEXT_MUTED)
@@ -453,6 +461,7 @@ class SessionPage(QWidget):
 
     @staticmethod
     def _fmt_hms(seconds):
+        """Seconds as 'HH : MM : SS'."""
         seconds = max(0, int(seconds))
         hours, remainder = divmod(seconds, 3600)
         minutes, secs = divmod(remainder, 60)
@@ -460,6 +469,7 @@ class SessionPage(QWidget):
 
 
     def _toggle_session(self):
+        """The main button: stop the running session, or start one."""
         if self.session_active:
             self._stop_session()
         else:
@@ -467,6 +477,9 @@ class SessionPage(QWidget):
 
 
     def _start_session(self):
+        """Create the session, open the camera thread and the screen-watching thread, and start the one-second
+        timer.
+        """
         if self.session_active:
             return
         self.session_active = True
@@ -534,6 +547,7 @@ class SessionPage(QWidget):
 
 
     def _stop_session(self):
+        """Stop the timer and the camera and screen threads, and save the finished session."""
         if not self.session_active:
             return
         self.session_active = False
@@ -587,6 +601,7 @@ class SessionPage(QWidget):
 
 
     def _on_frame(self, frame):
+        """Show the newest camera picture in the preview."""
         if self.session_state is None or frame is None:
             return
 
@@ -618,6 +633,7 @@ class SessionPage(QWidget):
 
 
     def _on_detection(self, person, phone):
+        """Update the person and phone badges from the newest camera result."""
         if self.session_state is None:
             return
         self.session_state.person = person
@@ -638,6 +654,7 @@ class SessionPage(QWidget):
 
 
     def _on_camera_error(self, message):
+        """Show why the camera could not be used."""
         if self.session_state is not None:
             # No camera for this session: mark it failed *and* ready so the tick
             # loop resumes and the screen/idle rules keep counting seconds.
@@ -675,6 +692,7 @@ class SessionPage(QWidget):
             self.session_state.app_name = app_name
 
     def _on_screen(self, title, category, whatsapp_elapsed=0):
+        """Show the active window and its category (WhatsApp counts as a distraction only after the time limit)."""
         if self.session_state is None:
             return
         self.session_state.screen_title = title
@@ -702,6 +720,9 @@ class SessionPage(QWidget):
 
 
     def _tick(self):
+        """Once a second: count the second as focus, distraction or away; without a camera the person counts as
+        present so the screen decides.
+        """
         if self.session_state is None:
             return
 
@@ -743,6 +764,7 @@ class SessionPage(QWidget):
 
 
     def _update_stats_ui(self):
+        """Show the timers and the screen activity bars from the session's counters."""
         state = self.session_state
 
         focus = state.focus_seconds if state else 0
@@ -806,6 +828,7 @@ class EmployeeScreen(ShellNavigationMixin, QWidget):
     open_ai_helper = pyqtSignal()
 
     def __init__(self, user=None, db=None, parent=None):
+        """The employee's window: the sidebar and a stack of pages, wired to the database."""
         super().__init__(parent)
         self.user = user or {"id": 2, "full_name": "Marwan Hatem"}
         self.db = db

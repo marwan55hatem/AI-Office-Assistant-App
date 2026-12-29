@@ -5,6 +5,7 @@ import { DownloadIcon, External, GitHubIcon, REPO } from "@/components/site";
 import { hasLocale } from "@/lib/i18n";
 import { alternates, pageLocale } from "@/lib/page";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;
   return hasLocale(lang) ? { alternates: alternates(lang, "") } : {};
@@ -19,12 +20,15 @@ const FEATURE_ICONS = [
   "M4 5h16v11H9l-5 4z",
   "M4 20V10M10 20V4M16 20v-8M22 20H2",
 ];
+/** Illustration data of the home page: how wide each feature tile is, and the tile colours. */
 const FEATURE_SPANS = [4, 2, 2, 2, 2, 6];
 const FEATURE_ICON_BG = ["#e1e7ff", "#ffe0ef", "#ffeecb", "#d6f6ea", "#e1e7ff", "#ffe0ef"];   // light theme only
+/** Illustration data of the home page: the bars of the sample chart, the sample activity feed and timers. */
 const BARS: [number, string][] = [[58, "a"], [76, "a"], [50, "a"], [92, "b"], [70, "a"], [28, "c"], [20, "c"]];
 const FEED_TONES = ["good", "info", "warn", "good", "bad", "sync"];
 const TILE_TIMES = ["01:06:12", "00:11:40", "00:06:44"];
 
+/** The home page. */
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang, t } = await pageLocale(params);
   const h = t.home;

@@ -16,6 +16,7 @@ type LiveEvent =
   | { type: "read" | "delivered"; employee_id: string; message_ids: number[]; at: string }
   | { type: "typing"; employee_id: string; user_id: string };
 
+/** How often (milliseconds) the page asks for new messages while the live connection is down. */
 const POLL_MS = 5000;
 
 /** The chat's live channel: authenticates with a short-lived token as its first message,
@@ -78,6 +79,7 @@ function useLiveChannel(onEvent: (event: LiveEvent) => void) {
   return { live, send };
 }
 
+/** The Messages page: conversation list (managers) and the chat, live through a WebSocket. */
 export function MessagesView() {
   const { t, me, lang, refreshBadges } = useApp();
   const m = t.messages;

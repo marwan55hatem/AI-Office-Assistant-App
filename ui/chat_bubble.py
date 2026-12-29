@@ -51,6 +51,7 @@ class _CodeText(QPlainTextEdit):
     """Read-only, never wraps; the mouse wheel scrolls the chat, not this box."""
 
     def wheelEvent(self, event):
+        """Let the mouse wheel scroll the page instead of the code box."""
         if event.angleDelta().x():
             super().wheelEvent(event)           # sideways scrolling of a long line
         else:
@@ -61,6 +62,7 @@ class CodeBlock(QFrame):
     """A code block: language name, Copy button and the code in a monospace box."""
 
     def __init__(self, parent=None):
+        """A code block inside a message, with a Copy button."""
         super().__init__(parent)
         self.setObjectName("CodeBlock")
         self.code = ""
@@ -118,6 +120,7 @@ class CodeBlock(QFrame):
         self.editor.setFixedHeight(height)
 
     def resizeEvent(self, event):
+        """Resize the box to fit its text."""
         super().resizeEvent(event)
         self._fit()
 
@@ -131,6 +134,7 @@ class ChatBubble(QFrame):
     """
 
     def __init__(self, role, content="", timestamp=None, parent=None):
+        """One message bubble; assistant messages are drawn as text and code blocks."""
         super().__init__(parent)
         self.role = role
         self.setObjectName("ChatBubbleUser" if role == "user" else "ChatBubbleAssistant")
@@ -179,6 +183,7 @@ class ChatBubble(QFrame):
         self._apply_width()
 
     def _apply_width(self):
+        """Limit the bubble's width to what was reserved for it."""
         width = min(self._natural_width, self._limit)
         # a word-wrapped QLabel otherwise picks a narrow default width
         self._body.setMinimumWidth(width)
@@ -193,6 +198,7 @@ class ChatBubble(QFrame):
                 self._mark_thinking(widget)
 
     def _mark_thinking(self, label):
+        """Show the 'Thinking...' text with the given label."""
         label.setProperty("thinking", "true" if self.thinking else "false")
         theme.repolish(label)
 
@@ -241,12 +247,14 @@ class ChatBubble(QFrame):
         self._drop_parts(len(segments))
 
     def _drop_parts(self, keep):
+        """Remove the parts after the first keep ones."""
         for _kind, widget in self._parts[keep:]:
             self._body_layout.removeWidget(widget)
             widget.deleteLater()
         del self._parts[keep:]
 
     def _new_part(self, kind):
+        """Add a text part or a code part to the bubble."""
         if kind == "code":
             return CodeBlock()
         label = QLabel()

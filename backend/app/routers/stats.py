@@ -19,6 +19,7 @@ router = APIRouter(tags=["stats"])
 
 
 class EmployeeToday(BaseModel):
+    """One employee's numbers for today."""
     id: uuid.UUID
     full_name: str
     email: str
@@ -32,12 +33,14 @@ class EmployeeToday(BaseModel):
 
 
 class Totals(BaseModel):
+    """Focus, distraction and away seconds."""
     focus_seconds: int
     distraction_seconds: int
     away_seconds: int
 
 
 class TodayOut(BaseModel):
+    """Today's team statistics: totals, running sessions and one entry per employee."""
     day: date
     totals: Totals
     running_sessions: int
@@ -45,6 +48,7 @@ class TodayOut(BaseModel):
 
 
 class RangeRow(BaseModel):
+    """One employee's totals over a range of days."""
     id: uuid.UUID
     full_name: str
     total_focus: int
@@ -54,6 +58,7 @@ class RangeRow(BaseModel):
 
 
 class RecentEvent(BaseModel):
+    """A recent session event with the employee's name."""
     id: int
     session_id: uuid.UUID
     event_type: str
@@ -62,6 +67,7 @@ class RecentEvent(BaseModel):
 
 
 def _sums(*conditions):
+    """Query that adds up the seconds per user for the given conditions."""
     return (select(WorkSession.user_id,
                    func.coalesce(func.sum(WorkSession.focus_seconds), 0).label("focus"),
                    func.coalesce(func.sum(WorkSession.distraction_seconds), 0).label("distraction"),
@@ -72,6 +78,7 @@ def _sums(*conditions):
 
 @router.get("/stats/today", response_model=TodayOut)
 def today(principal: CurrentManager, day: date = Query(...)):
+    """Team statistics for one day (manager only)."""
     s = principal.session
     cid = principal.company_id
     live_since = datetime.now(UTC) - LIVE_WINDOW
@@ -135,6 +142,7 @@ def date_range(principal: CurrentUser, start: date = Query(...), end: date = Que
 
 @router.get("/events/recent", response_model=list[RecentEvent])
 def recent_events(principal: CurrentManager, limit: int = Query(10, ge=1, le=200)):
+    """The newest session events of the company (manager only)."""
     rows = principal.session.execute(
         select(Event.id, Event.session_id, Event.event_type, Event.occurred_at, User.full_name)
         .join(User, (User.company_id == Event.company_id) & (User.id == Event.user_id))

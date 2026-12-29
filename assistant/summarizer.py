@@ -66,6 +66,7 @@ class Summarizer:
     def __init__(self, device=None):
         # Device detection imports torch (~2s the first time), so it is deferred
         # to _load(): constructing a Summarizer on the GUI thread must not block.
+        """Prepare the summarizer; the model loads on first use."""
         self._device = device
         self._model = None       # loaded lazily
         self._tokenizer = None

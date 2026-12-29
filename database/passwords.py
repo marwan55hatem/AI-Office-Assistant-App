@@ -10,6 +10,7 @@ _N, _R, _P = 2 ** 14, 8, 1
 
 
 def hash_password(password: str) -> str:
+    """Hash a password with scrypt and a random salt."""
     salt = os.urandom(16)
     digest = hashlib.scrypt(str(password).encode("utf-8"), salt=salt, n=_N, r=_R, p=_P, dklen=32)
     return "$".join([_PREFIX, str(_N), str(_R), str(_P),
@@ -17,10 +18,12 @@ def hash_password(password: str) -> str:
 
 
 def is_hashed(value) -> bool:
+    """True when the value looks like a hash made by hash_password."""
     return isinstance(value, str) and value.startswith(_PREFIX + "$") and value.count("$") == 5
 
 
 def verify_password(stored, password) -> bool:
+    """Check a password against a stored scrypt hash; anything that is not such a hash is refused."""
     if not is_hashed(stored) or password is None:
         return False
     _prefix, n, r, p, salt, digest = stored.split("$")

@@ -34,6 +34,7 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
+/** The WebSocket origin of the API, which the page may connect to. */
 function socketOrigin(): string {
   const explicit = process.env.PUBLIC_API_WS_URL;
   const api = explicit ?? (process.env.API_URL ?? "http://127.0.0.1:8766").replace(/^http/, "ws");
@@ -44,6 +45,7 @@ function socketOrigin(): string {
   }
 }
 
+/** The Content-Security-Policy of a page: scripts only from this site with the page's nonce. */
 export function contentSecurityPolicy(nonce: string): string {
   const dev = process.env.NODE_ENV === "development";
   return [

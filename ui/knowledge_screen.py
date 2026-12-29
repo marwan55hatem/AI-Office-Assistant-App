@@ -40,6 +40,7 @@ FILE_FILTER = "Text and Markdown files (*.txt *.md *.markdown)"
 
 
 def _size_text(size):
+    """File size as 'N KB' or 'N B'."""
     return "%d KB" % max(1, round(size / 1024)) if size >= 1024 else "%d B" % size
 
 
@@ -62,6 +63,7 @@ class KnowledgeScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the page from the documents card and the search card."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -101,6 +103,7 @@ class KnowledgeScreen(QWidget):
         root.addWidget(scroll, 1)
 
     def _build_documents_card(self):
+        """Build the list of documents with the add button and the visibility box."""
         card, layout = make_card(
             "Documents for the AI Chat",
             "Add notes, guides and policies as .txt or .md files (up to %d MB each). The AI Chat "
@@ -162,6 +165,7 @@ class KnowledgeScreen(QWidget):
         return card
 
     def _build_search_card(self):
+        """Build the box where the manager tests what the AI Chat would find for a question."""
         card, layout = make_card(
             "Try a search",
             "Type a question to see which passages the AI Chat would find. Managers see every document; "
@@ -249,6 +253,7 @@ class KnowledgeScreen(QWidget):
         self.summary.setVisible(bool(docs))
 
     def _say(self, message, ok=True):
+        """Show a message under the documents (green for success, red for a problem)."""
         self.status.setObjectName("SuccessLabel" if ok else "ErrorLabel")
         theme.repolish(self.status)
         self.status.setText(message)
@@ -258,6 +263,7 @@ class KnowledgeScreen(QWidget):
     #  Adding / removing
     # ------------------------------------------------------------------ #
     def _choose_files(self):
+        """Let the manager choose files to add."""
         paths, _filter = QFileDialog.getOpenFileNames(self, "Add documents", "", FILE_FILTER)
         if paths:
             self.add_files(paths)
@@ -286,6 +292,7 @@ class KnowledgeScreen(QWidget):
         self.refresh()
 
     def _remove(self, doc):
+        """Ask for a confirmation, then remove a document so AI Chat no longer uses it."""
         answer = QMessageBox.question(
             self, "Remove document",
             "Remove “%s”? The AI Chat will no longer use it." % doc["filename"],
@@ -297,6 +304,7 @@ class KnowledgeScreen(QWidget):
         self.refresh()
 
     def _set_visibility(self, doc_id, combo):
+        """Change who may read a document (everyone or managers) from its box."""
         self.kb.set_visibility(doc_id, combo.currentData())
         self._say("Changed who can read this document.")
         self.refresh()
@@ -305,6 +313,7 @@ class KnowledgeScreen(QWidget):
     #  Search test
     # ------------------------------------------------------------------ #
     def _search(self):
+        """Show the passages the AI Chat would use for the written question, with the match percentage."""
         question = self.search_input.text().strip()
         if not question or self.kb is None:
             return
@@ -323,10 +332,12 @@ class KnowledgeScreen(QWidget):
     #  Drag and drop
     # ------------------------------------------------------------------ #
     def dragEnterEvent(self, event):
+        """Accept files dragged onto the page."""
         if event.mimeData().hasUrls():
             event.acceptProposedAction()
 
     def dropEvent(self, event):
+        """Add the files that were dropped on the page."""
         paths = [url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()]
         if paths:
             self.add_files(paths)

@@ -10,7 +10,9 @@ OFFLINE_TEXT = (
 
 
 class ConnectionBanner(QFrame):
+    """A bar at the top that tells the user the server cannot be reached."""
     def __init__(self, parent=None):
+        """Start hidden, because the app is online."""
         super().__init__(parent)
         self.setObjectName("ConnectionBanner")
         self.setStyleSheet(
@@ -24,4 +26,5 @@ class ConnectionBanner(QFrame):
         self.setVisible(False)
 
     def set_online(self, online: bool) -> None:
+        """Show the bar while offline and hide it when the connection is back."""
         self.setVisible(not online)

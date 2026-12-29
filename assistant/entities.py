@@ -27,6 +27,7 @@ def words(text):
 
 
 def _significant(text):
+    """The words of a text without common words and one-letter words."""
     return [w for w in words(text) if w not in STOPWORDS and len(w) >= 2]
 
 

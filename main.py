@@ -40,7 +40,7 @@ from PyQt5.QtCore import Qt, QTimer  # noqa: E402
 from PyQt5.QtGui import QIcon  # noqa: E402
 from PyQt5.QtWidgets import QApplication, QStackedWidget  # noqa: E402
 
-from cloud.qt_bridge import ConnectionEvents, open_database  # noqa: E402
+from cloud.qt_bridge import ConnectionEvents, open_database, speed_up  # noqa: E402
 from ui import theme  # noqa: E402
 from ui.notifications import TrayNotifier  # noqa: E402
 from ui.login_screen import LoginScreen  # noqa: E402
@@ -79,6 +79,13 @@ class App(QStackedWidget):
             self.connection_events = ConnectionEvents(api, self)
             self.connection_events.connection_changed.connect(self._on_connection_changed)
             self.connection_events.session_expired.connect(self._on_session_expired)
+            self._redraw_timer = QTimer(self)                # several answers arrive together: redraw once
+            self._redraw_timer.setSingleShot(True)
+            self._redraw_timer.setInterval(150)
+            self._redraw_timer.timeout.connect(self._redraw)
+            self._changed_paths = set()
+            self.connection_events.data_changed.connect(self._on_data_changed)
+            speed_up(self.db, self.connection_events)
         self.current_user = dict(PLACEHOLDER_USER)
 
         # Tray icon + deadline / event notifications.  It lives as long as the
@@ -102,6 +109,9 @@ class App(QStackedWidget):
     #  Screen factories
     # ------------------------------------------------------------------ #
     def _build_login_screen(self):
+        """Build a fresh login screen and connect its signals; a new one is built every time we return to sign-
+        in.
+        """
         screen = LoginScreen(db=None if DEMO_MODE else self.db)
         screen.login_success.connect(self._on_login)
         # Wired here (not only in __init__) because every navigation back to the
@@ -110,6 +120,7 @@ class App(QStackedWidget):
         return screen
 
     def _build_employee_screen(self):
+        """Build the employee's window and connect its sign-out and navigation signals."""
         screen = EmployeeScreen(user=self.current_user, db=self.db)
         screen.logout_requested.connect(self._logout)
         screen.open_todo.connect(self._open_todo)
@@ -127,6 +138,9 @@ class App(QStackedWidget):
             logger.warning("Closing the database failed", exc_info=True)
 
     def _restore_sign_in(self):
+        """Sign in with the remembered credentials after the window is shown; stay on the login screen if that
+        fails.
+        """
         try:
             user = self.db.restore_sign_in()
         except Exception:
@@ -137,10 +151,31 @@ class App(QStackedWidget):
             self._on_login(user["role"])
 
     def _on_connection_changed(self, online):
+        """Remember whether the server is reachable and tell the current page, so it can show the offline banner.
+
+        """
         self.online = online
         set_online = getattr(self.currentWidget(), "set_online", None)
         if callable(set_online):
             set_online(online)
+
+    def _on_data_changed(self, path):
+        """A background refresh found new data: note which path changed and redraw soon (several changes cause
+        one redraw).
+        """
+        self._changed_paths.add(path)
+        self._redraw_timer.start()
+
+    def _redraw(self):
+        """Redraw the current page once for all the changes collected, and check for new notifications when they
+        may have changed.
+        """
+        paths, self._changed_paths = self._changed_paths, set()
+        redraw = getattr(self.currentWidget(), "on_data_changed", None)
+        if callable(redraw):
+            redraw()
+        if paths & {"/notifications", "/tasks", "/calendar"}:
+            self.notifier.check()
 
     def _on_session_expired(self):
         """The server ended the sign-in (password changed elsewhere, account disabled...)."""
@@ -153,6 +188,9 @@ class App(QStackedWidget):
         # LoginScreen authenticated against SQLite and stored the real row in
         # ``logged_in_user``; route with that row so every account (not just the
         # seeded demo ones) sees its own name and id.
+        """Open the manager's or the employee's window after a successful sign-in and start the notification
+        checker.
+        """
         real_user = getattr(self.login_screen, "logged_in_user", None)
         if real_user is not None:
             self.current_user = {
@@ -164,6 +202,10 @@ class App(QStackedWidget):
             # No database behind the login screen (pure UI demo): keep a safe
             # placeholder so the screens still build.
             self.current_user = dict(PLACEHOLDER_USER)
+
+        prefetch = getattr(self.db, "prefetch", None)
+        if callable(prefetch):
+            prefetch(self.current_user)
 
         if role == "manager":
             screen = ManagerScreen(user=self.current_user, db=self.db)
@@ -177,6 +219,7 @@ class App(QStackedWidget):
         self.notifier.start(self.current_user)
 
     def _open_signup(self):
+        """Show the sign-up (join a company) screen."""
         screen = SignupScreen(db=self.db)
         screen.go_back.connect(self._show_fresh_login)
         screen.signup_done.connect(self._show_fresh_login)
@@ -194,19 +237,23 @@ class App(QStackedWidget):
         self._swap(self.login_screen)
 
     def _open_todo(self):
+        """Open the To Do page full screen."""
         screen = TodoScreen(user=self.current_user, db=self.db)   # loads its own rows from the database
         screen.go_back.connect(self._back_to_employee)
         self._swap(screen)
 
     def _open_ai_helper(self):
+        """Open the AI Helper page full screen."""
         screen = AIHelperScreen(user=self.current_user)
         screen.go_back.connect(self._back_to_employee)
         self._swap(screen)
 
     def _back_to_employee(self):
+        """Return to the employee's window."""
         self._swap(self._build_employee_screen())
 
     def _logout(self, sign_out=True):
+        """Go back to the login screen; sign_out is False when the server already ended the sign-in."""
         self.notifier.stop()
         if sign_out and callable(getattr(self.db, "sign_out", None)):
             try:
@@ -218,6 +265,7 @@ class App(QStackedWidget):
         self._swap(self.login_screen)
 
     def _swap(self, new_widget):
+        """Show a new page and delete the old one, stopping its session, timers and live connection first."""
         old = self.currentWidget()
         if old is new_widget:
             return

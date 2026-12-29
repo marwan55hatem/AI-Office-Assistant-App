@@ -39,6 +39,7 @@ DUPLICATE_MIN_LINES = 6
 
 
 def python_files():
+    """Every .py file of the project, skipping virtual environments and build folders."""
     for folder, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for name in files:
@@ -47,10 +48,12 @@ def python_files():
 
 
 def rel(path):
+    """Path relative to the project root, with forward slashes."""
     return os.path.relpath(path, ROOT).replace("\\", "/")
 
 
 def _is_public(name):
+    """True for names that are part of the public interface (not starting with an underscore)."""
     return not name.startswith("_") or (name.startswith("__") and name.endswith("__") and name == "__init__")
 
 
@@ -61,6 +64,7 @@ def _needs_docstring(name):
 
 
 def _has_hints(node):
+    """True when every parameter of the function has a type hint."""
     args = node.args.args + node.args.kwonlyargs
     args = [a for a in args if a.arg not in ("self", "cls")]
     return node.returns is not None or any(a.annotation is not None for a in args)
@@ -73,12 +77,14 @@ def _is_broad(handler):
 
 
 def _swallows(handler):
+    """True when an except block does nothing with the error."""
     body = handler.body
     return len(body) == 1 and isinstance(body[0], (ast.Pass, ast.Continue)) or (
         len(body) == 1 and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant))
 
 
 def audit_file(path, source, tree, report, bodies):
+    """Check one file: long functions, big classes, bare or silent except blocks, missing docstrings and hints."""
     name = rel(path)
     lines = source.split("\n")
     report["loc"] += len(lines)
@@ -126,6 +132,7 @@ def audit_file(path, source, tree, report, bodies):
 
 
 def quote_styles(path, source):
+    """Count the files' single-quoted and double-quoted strings."""
     single = double = 0
     try:
         for token in tokenize.generate_tokens(io.StringIO(source).readline):
@@ -143,6 +150,7 @@ def quote_styles(path, source):
 
 
 def run_pyflakes():
+    """Run pyflakes (if installed) and return its findings."""
     try:
         result = subprocess.run([sys.executable, "-m", "pyflakes"] + [p for p in python_files()], capture_output=True, text=True, cwd=ROOT)
     except OSError:
@@ -169,6 +177,7 @@ def run_pyflakes():
 
 
 def build_report():
+    """Audit every file and collect the findings by kind."""
     report = collections.defaultdict(list)
     for key in ("long_functions", "big_classes", "bare_except", "silent_except", "missing_docstrings", "missing_hints",
                 "magic_numbers", "long_lines", "trailing_whitespace", "syntax_errors"):
@@ -202,6 +211,7 @@ def build_report():
 
 
 def summary_lines(report):
+    """The short text summary of the report."""
     flakes = report["pyflakes"]
     unused_imports = [f for f in flakes or [] if "imported but unused" in f[2]]
     other_flakes = [f for f in flakes or [] if "imported but unused" not in f[2]]
@@ -228,6 +238,7 @@ def summary_lines(report):
 
 
 def main():
+    """Print the report (or JSON with --json)."""
     report = build_report()
     if "--json" in sys.argv:
         print(json.dumps(report, indent=1, default=str))

@@ -14,6 +14,7 @@ target_metadata = Base.metadata
 
 
 def _url() -> str:
+    """The database address for migrations (never the application's limited account)."""
     url = config.attributes.get("url") or os.environ.get("MIGRATIONS_DATABASE_URL")
     if not url:
         from app.core.config import get_settings
@@ -24,12 +25,14 @@ def _url() -> str:
 
 
 def run_migrations_offline() -> None:
+    """Write the migration as SQL instead of running it."""
     context.configure(url=_url(), target_metadata=target_metadata, literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
 
 
 def run_migrations_online() -> None:
+    """Run the migrations on the database."""
     engine = create_engine(_url(), poolclass=pool.NullPool)
     with engine.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)

@@ -17,9 +17,11 @@ M = TypeVar("M", bound=Base)
 
 
 class TenantRepository(Generic[M]):
+    """Base of the repositories: every read and write is limited to one company."""
     model: type[M]
 
     def __init__(self, session: Session, company_id: uuid.UUID):
+        """Bind to a database session and the company; a missing company id is refused."""
         if company_id is None:
             raise ValueError("a tenant repository needs a company id")
         self.session = session
@@ -31,9 +33,11 @@ class TenantRepository(Generic[M]):
         return select(self.model).where(self.model.company_id == self.company_id)
 
     def get(self, row_id: Any) -> M | None:
+        """One row of this company by id, or None."""
         return self.session.scalars(self.query().where(self.model.id == row_id)).first()
 
     def list(self, *conditions, order_by=None, limit: int | None = None, offset: int = 0) -> list[M]:
+        """Rows of this company matching the conditions, with optional order and paging."""
         statement = self.query().where(*conditions)
         if order_by is not None:
             statement = statement.order_by(*order_by) if isinstance(order_by, tuple) else statement.order_by(order_by)
@@ -43,6 +47,7 @@ class TenantRepository(Generic[M]):
 
     # -- writes --------------------------------------------------------------
     def add(self, **values) -> M:
+        """Insert a row for this company; a row for another company is refused."""
         if values.get("company_id", self.company_id) != self.company_id:
             raise PermissionError("cannot write a row for another company")
         row = self.model(**{**values, "company_id": self.company_id})
@@ -51,6 +56,7 @@ class TenantRepository(Generic[M]):
         return row
 
     def update(self, row: M, **values) -> M:
+        """Change a row of this company; moving it to another company is refused."""
         if row.company_id != self.company_id or "company_id" in values:
             raise PermissionError("cannot change another company's row or move a row")
         for name, value in values.items():
@@ -59,6 +65,7 @@ class TenantRepository(Generic[M]):
         return row
 
     def delete(self, row: M) -> None:
+        """Delete a row of this company."""
         if row.company_id != self.company_id:
             raise PermissionError("cannot delete another company's row")
         self.session.delete(row)

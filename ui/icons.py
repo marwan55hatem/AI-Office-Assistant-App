@@ -40,6 +40,7 @@ _SUPERSAMPLE = 2          # render at 2x so the line stays crisp on scaled scree
 
 
 def _svg(name, color):
+    """The SVG text of a named icon in a colour."""
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" '
             'stroke="%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</svg>'
             % (QColor(color).name(), PATHS[name]))
@@ -81,6 +82,7 @@ class IconLabel(QWidget):
     """An icon followed by text (a card title).  The icon follows the theme colour."""
 
     def __init__(self, icon_name, text, object_name="H3", tone="ACCENT_TEXT", size=20, parent=None):
+        """A label made of an icon and a text."""
         super().__init__(parent)
         self._name, self._tone, self._size = icon_name, tone, size
         row = QHBoxLayout(self)

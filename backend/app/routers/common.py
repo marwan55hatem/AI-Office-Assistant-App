@@ -28,4 +28,5 @@ def target_user(principal: Principal, user_id: uuid.UUID | None) -> User:
 
 
 def user_names(principal: Principal) -> dict[uuid.UUID, User]:
+    """All users of the company by id."""
     return {u.id: u for u in UserRepository(principal.session, principal.company_id).list()}

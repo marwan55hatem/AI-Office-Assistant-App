@@ -10,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """All settings, read from environment variables (and the .env file); unknown ones are ignored."""
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     environment: str = Field("development", description="development | test | production")
@@ -77,6 +78,7 @@ class Settings(BaseSettings):
     @field_validator("email_provider")
     @classmethod
     def _known_provider(cls, value: str) -> str:
+        """Accept only a known e-mail provider name."""
         value = value.strip().lower()
         if value not in {"off", "console", "fake", "smtp", "resend", "sendgrid"}:
             raise ValueError("email_provider must be off, console, fake, smtp, resend or sendgrid")
@@ -85,6 +87,7 @@ class Settings(BaseSettings):
     @field_validator("app_link_url")
     @classmethod
     def _http_link(cls, value: str) -> str:
+        """Accept only an http(s) link."""
         if not value.startswith(("https://", "http://")):
             raise ValueError("app_link_url must start with https:// or http://")
         return value.rstrip("/")
@@ -92,6 +95,7 @@ class Settings(BaseSettings):
     @field_validator("environment")
     @classmethod
     def _known_environment(cls, value: str) -> str:
+        """Accept only development, test or production."""
         if value not in {"development", "test", "production"}:
             raise ValueError("environment must be development, test or production")
         return value
@@ -99,4 +103,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    """The current settings."""
     return Settings()

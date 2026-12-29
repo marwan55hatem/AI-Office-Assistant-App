@@ -14,6 +14,7 @@ class CloudBackend(ChatBackend):
     """Remote answers -- not implemented yet."""
 
     def __init__(self, base_url: str):
+        """Keep the server address of the online chat."""
         raise BackendUnavailable("%s (%r)" % (_NOT_IMPLEMENTED, base_url))
 
     # Never reached (the constructor always raises); present so the contract is complete.

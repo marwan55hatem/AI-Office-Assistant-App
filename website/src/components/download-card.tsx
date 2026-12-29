@@ -2,6 +2,7 @@ import { DownloadIcon, External, GitHubIcon, REPO } from "@/components/site";
 import type { Dict, Locale } from "@/lib/i18n";
 import type { Release } from "@/lib/release-types";
 
+/** A file size as text such as "42.5 MB" (decimal units, in the visitor's number format). */
 export function formatSize(bytes: number, locale: string): string {
   const units = ["B", "KB", "MB", "GB"];
   let value = bytes;

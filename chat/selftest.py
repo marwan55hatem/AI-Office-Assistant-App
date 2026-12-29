@@ -27,11 +27,13 @@ RESULTS = {}
 
 
 def check(label, condition, detail=""):
+    """Record and print one PASS or FAIL line."""
     RESULTS[label] = bool(condition)
     print(("PASS  " if condition else "FAIL  ") + label + (("   " + str(detail)) if not condition and detail else ""))
 
 
 def add_session(db, user_id, days_ago, focus, distraction, away, running=False):
+    """Insert a work session for a user days_ago days back, so the answers can be compared with SQL."""
     day = (date.today() - timedelta(days=days_ago)).strftime("%Y-%m-%d")
     db.conn.execute(
         "INSERT INTO sessions (user_id, date, start_time, end_time, focus_seconds,"
@@ -42,6 +44,7 @@ def add_session(db, user_id, days_ago, focus, distraction, away, running=False):
 
 
 def sql_week(db, user_id):
+    """Last 7 days totals of a user straight from SQL (the reference answer)."""
     row = db.conn.execute(
         "SELECT COALESCE(SUM(focus_seconds),0), COALESCE(SUM(distraction_seconds),0),"
         " COALESCE(SUM(away_seconds),0) FROM sessions WHERE user_id=? AND date >= ?",
@@ -51,6 +54,7 @@ def sql_week(db, user_id):
 
 
 def sql_today(db, user_id):
+    """Today's totals of a user straight from SQL (the reference answer)."""
     row = db.conn.execute(
         "SELECT COALESCE(SUM(focus_seconds),0), COALESCE(SUM(distraction_seconds),0),"
         " COALESCE(SUM(away_seconds),0) FROM sessions WHERE user_id=? AND date = ?",
@@ -60,6 +64,7 @@ def sql_today(db, user_id):
 
 
 def main():
+    """Run the AI Chat checks against a temporary database."""
     with tempfile.TemporaryDirectory() as folder:
         db = DatabaseManager(os.path.join(folder, "chat_selftest.db"))
         manager = db.get_user("manager", "1234", "manager")["id"]

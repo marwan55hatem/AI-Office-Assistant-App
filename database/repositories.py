@@ -22,9 +22,11 @@ class _Repository:
     METHODS: Tuple[str, ...] = ()
 
     def __init__(self, db):
+        """Keep the database object that holds the real methods."""
         self._db = db
 
     def __getattr__(self, name):
+        """Only the allowed methods are reachable through this repository."""
         if name in type(self).METHODS:
             return getattr(self._db, name)
         raise AttributeError(
@@ -32,6 +34,7 @@ class _Repository:
             % (type(self).__name__, name))
 
     def __dir__(self):
+        """List only the allowed methods."""
         return sorted(set(super().__dir__()) | set(type(self).METHODS))
 
 

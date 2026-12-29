@@ -4,6 +4,7 @@ import { ForgotForm } from "@/components/auth-forms";
 import { getDictionary, hasLocale } from "@/lib/i18n";
 import { alternates, pageLocale } from "@/lib/page";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/forgot-password">): Promise<Metadata> {
   const { lang } = await params;
   return hasLocale(lang)
@@ -11,6 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/forgot-pas
     : {};
 }
 
+/** The page where a user asks for a password-reset e-mail. */
 export default async function ForgotPassword({ params }: PageProps<"/[lang]/forgot-password">) {
   const { lang, t } = await pageLocale(params);
   return (

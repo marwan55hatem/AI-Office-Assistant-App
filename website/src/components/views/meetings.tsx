@@ -23,6 +23,7 @@ export function withOffset(local: string): string {
   return `${local.length === 16 ? local + ":00" : local}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
+/** A default meeting time: the given number of days from now at 10:00. */
 function defaultSlot(days: number) {
   const d = new Date(Date.now() + days * 864e5);
   d.setHours(10, 0, 0, 0);
@@ -30,12 +31,14 @@ function defaultSlot(days: number) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T10:00`;
 }
 
+/** A function that writes a time in the visitor's language. */
 function useShowTime() {
   const { lang } = useApp();
   return (iso: string) => new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : "en",
     { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 }
 
+/** The inputs for one to three proposed times. */
 function TimesInput({ t, values, onChange, idPrefix }: { t: Dict; values: string[]; onChange: (v: string[]) => void; idPrefix: string }) {
   return (
     <fieldset style={{ border: 0, padding: 0, margin: "0 0 16px" }}>
@@ -57,6 +60,7 @@ function TimesInput({ t, values, onChange, idPrefix }: { t: Dict; values: string
   );
 }
 
+/** The form with which an employee asks for a meeting. */
 function RequestForm({ onSent }: { onSent: () => void }) {
   const { t } = useApp();
   const m = t.meetings;
@@ -109,6 +113,7 @@ function RequestForm({ onSent }: { onSent: () => void }) {
   );
 }
 
+/** One meeting request with the buttons that fit its status and the viewer. */
 function RequestCard({ request, onChanged }: { request: Request; onChanged: (message: string, ok: boolean) => void }) {
   const { t, me } = useApp();
   const m = t.meetings;
@@ -197,6 +202,7 @@ function RequestCard({ request, onChanged }: { request: Request; onChanged: (mes
   );
 }
 
+/** The Meetings page: employees ask and follow the answer, managers accept, decline or propose other times. */
 export function MeetingsView() {
   const { t, me, refreshBadges } = useApp();
   const m = t.meetings;

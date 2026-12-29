@@ -253,6 +253,7 @@ def test_unknown_template_or_language():
 
 
 def test_dates():
+    """Dates and deadlines are written in words in English and Arabic."""
     from datetime import date
     assert templates.format_day(date(2026, 11, 9), "en") == "Mon 9 Nov 2026"
     assert templates.format_day(date(2026, 11, 9), "ar") == "الاثنين 9 نوفمبر 2026"
@@ -312,6 +313,7 @@ def test_sendgrid_request():
 
 
 class FakeSMTP:
+    """A fake SMTP connection that records the steps taken (start TLS, sign-in, send) and can fail on request."""
     instances = []
     fail = None
 
@@ -338,6 +340,9 @@ class FakeSMTP:
 
 
 def test_smtp(monkeypatch):
+    """The SMTP sender uses TLS, signs in, sends a two-part message, and treats a refused sign-in as a permanent
+    failure.
+    """
     monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
     s = get_settings().model_copy(update={"smtp_host": "smtp.example.test", "smtp_username": "bot",
                                           "smtp_password": SecretStr("pw"), "email_from": "Office <no-reply@acme.test>"})

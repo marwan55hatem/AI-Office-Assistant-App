@@ -43,6 +43,7 @@ MAX_DAYS_AHEAD = 366
 
 
 def _check_times(times: list[datetime]) -> list[datetime]:
+    """Validate proposed meeting times: all different, in the future, within a year; returns them sorted."""
     now = datetime.now(UTC)
     if len({t.astimezone(UTC) for t in times}) != len(times):
         raise ValueError("the proposed times must be different")
@@ -55,6 +56,7 @@ def _check_times(times: list[datetime]) -> list[datetime]:
 
 
 class RequestIn(BaseModel):
+    """Body of a new meeting request: topic, optional note, length and one to three proposed times."""
     model_config = ConfigDict(extra="forbid")
     topic: Topic
     note: Note | None = None
@@ -66,21 +68,25 @@ class RequestIn(BaseModel):
     @field_validator("proposed_times")
     @classmethod
     def _times(cls, value):
+        """Run the shared time checks on the proposed times."""
         return _check_times(value)
 
 
 class AcceptIn(BaseModel):
+    """Body to accept a request: the chosen time and, optionally, a different length."""
     model_config = ConfigDict(extra="forbid")
     time: AwareDatetime
     duration_minutes: Duration | None = None
 
 
 class DeclineIn(BaseModel):
+    """Body to decline a request: the reason."""
     model_config = ConfigDict(extra="forbid")
     reason: Reason
 
 
 class RescheduleIn(BaseModel):
+    """Body to propose other times, with an optional note."""
     model_config = ConfigDict(extra="forbid")
     proposed_times: Times
     note: Note | None = None
@@ -88,15 +94,18 @@ class RescheduleIn(BaseModel):
     @field_validator("proposed_times")
     @classmethod
     def _times(cls, value):
+        """Run the shared time checks on the proposed times."""
         return _check_times(value)
 
 
 class CancelIn(BaseModel):
+    """Body to cancel a request or an accepted meeting, with an optional reason."""
     model_config = ConfigDict(extra="forbid")
     reason: Note | None = None
 
 
 class RequestOut(BaseModel):
+    """A meeting request as the API returns it, with the names of the people involved and who it is waiting for."""
     id: uuid.UUID
     topic: str
     note: str | None
@@ -118,14 +127,17 @@ class RequestOut(BaseModel):
 
 
 def _waiting_for(row: MeetingRequest) -> str | None:
+    """Whose turn it is: the manager for a new request, the employee after a reschedule, nobody otherwise."""
     return {"pending": "manager", "rescheduled": "employee"}.get(row.status)
 
 
 def _out(principal, row: MeetingRequest, names: dict | None = None) -> RequestOut:
+    """Turn a database row into the API answer, looking up the names of the people."""
     names = names if names is not None else {}
     users = UserRepository(principal.session, principal.company_id)
 
     def name(user_id):
+        """Display name of a user id, cached for this answer."""
         if user_id is None:
             return None
         if user_id not in names:
@@ -144,6 +156,7 @@ def _out(principal, row: MeetingRequest, names: dict | None = None) -> RequestOu
 
 
 def _visible(principal):
+    """Query of the requests the caller may see: all of them for a manager, only their own for an employee."""
     query = MeetingRequestRepository(principal.session, principal.company_id).query()
     if not principal.is_manager:
         query = query.where(MeetingRequest.requested_by == principal.user.id)
@@ -160,6 +173,7 @@ def _locked(principal, request_id) -> MeetingRequest:
 
 
 def _conflict(row: MeetingRequest):
+    """The 409 answer for an action the request's current status does not allow."""
     return HTTPException(status.HTTP_409_CONFLICT, f"This request is {row.status} and cannot be changed that way")
 
 
@@ -174,10 +188,12 @@ def _managers(principal, row: MeetingRequest) -> list[User]:
 
 
 def _employee(principal, row: MeetingRequest) -> User | None:
+    """The employee who made the request."""
     return UserRepository(principal.session, principal.company_id).get(row.requested_by)
 
 
 def _tell(principal, people, row: MeetingRequest, template: str, title: str, body: str | None = None, **extra):
+    """Create the in-app notification (and e-mail) of a request event for each person."""
     payload = {"title": row.topic, "who": principal.user.full_name, **extra}
     for person in people:
         if person is not None and person.id != principal.user.id:
@@ -186,12 +202,14 @@ def _tell(principal, people, row: MeetingRequest, template: str, title: str, bod
 
 
 def _touch(row: MeetingRequest, **values) -> None:
+    """Set fields on a request and update its change time."""
     for key, value in values.items():
         setattr(row, key, value)
     row.updated_at = datetime.now(UTC)
 
 
 def _times_text(times) -> str:
+    """Proposed times as readable text for notifications and e-mails."""
     return ", ".join(datetime.fromisoformat(t).strftime("%a %d %b %H:%M") for t in times)
 
 
@@ -223,6 +241,7 @@ def waiting_count(principal: CurrentUser) -> dict:
 
 @router.get("/{request_id}", response_model=RequestOut)
 def get_request(request_id: uuid.UUID, principal: CurrentUser):
+    """One request, if the caller is allowed to see it."""
     row = principal.session.scalars(_visible(principal).where(MeetingRequest.id == request_id)).first()
     if row is None:
         raise NOT_FOUND
@@ -232,6 +251,7 @@ def get_request(request_id: uuid.UUID, principal: CurrentUser):
 # ---------------------------------------------------------------- the lifecycle
 @router.post("", response_model=RequestOut, status_code=status.HTTP_201_CREATED)
 def create_request(body: RequestIn, principal: CurrentUser):
+    """An employee asks for a meeting; the managers are notified."""
     if principal.is_manager:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Managers add meetings directly in the calendar")
     if body.manager_id is not None:
@@ -249,6 +269,7 @@ def create_request(body: RequestIn, principal: CurrentUser):
 
 
 def _add_to_calendar(principal, row: MeetingRequest, moment: datetime, organiser_id: uuid.UUID) -> CalendarEvent:
+    """Create the calendar event of an accepted meeting with the employee and the manager as attendees."""
     end = moment + timedelta(minutes=row.duration_minutes)
     event = CalendarEventRepository(principal.session, principal.company_id).add(
         title=f"Meeting: {row.topic}"[:200], description=row.note, event_date=moment.date(),
@@ -291,6 +312,7 @@ def accept(request_id: uuid.UUID, body: AcceptIn, principal: CurrentUser):
 
 @router.post("/{request_id}/decline", response_model=RequestOut)
 def decline(request_id: uuid.UUID, body: DeclineIn, principal: CurrentUser):
+    """A manager declines a request and the employee is told why."""
     if not principal.is_manager:
         raise MANAGERS_ONLY
     row = _locked(principal, request_id)

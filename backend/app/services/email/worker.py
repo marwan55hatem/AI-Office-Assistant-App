@@ -34,10 +34,12 @@ BACKOFF_SECONDS = (60, 300, 1800, 7200, 21600)
 
 
 def backoff(attempts: int) -> timedelta:
+    """How long to wait before retrying an e-mail that failed attempts times (1 minute up to 6 hours)."""
     return timedelta(seconds=BACKOFF_SECONDS[min(attempts, len(BACKOFF_SECONDS)) - 1])
 
 
 def _finish(row: EmailLog, status: str, error: str | None = None) -> None:
+    """Close a log row with a final status and drop the content that is no longer needed."""
     row.status = status
     row.error = error
     row.payload = {}                 # the content is not kept once the e-mail is done
@@ -84,6 +86,9 @@ def deliver(session, row: EmailLog, provider: EmailProvider, now: datetime) -> s
 
 
 def _chat_skip_reason(session, row: EmailLog) -> str | None:
+    """Ask the chat whether an e-mail about a chat message is still needed (the person may already be online or
+    have read it).
+    """
     from app.routers.chat import chat_email_skip_reason      # the chat decides (online? already read?)
     return chat_email_skip_reason(session, row)
 
@@ -114,20 +119,24 @@ class EmailWorker:
     """Runs :func:`process_due` every few seconds on a background thread."""
 
     def __init__(self, interval: float):
+        """A background thread that sends due e-mails every interval seconds."""
         self.interval = interval
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
+        """Start the thread."""
         self._thread = threading.Thread(target=self._run, name="email-worker", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
+        """Ask the thread to stop and wait for it."""
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=10)
 
     def _run(self) -> None:
+        """Send the due e-mails until stopped; one failed round never stops the thread."""
         while not self._stop.wait(self.interval):
             try:
                 process_due()

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Release } from "@/lib/release-types";
 
+/** The GitHub repository whose latest release holds the installer. */
 export const REPO_SLUG = process.env.GITHUB_REPO ?? "marwan55hatem/AI-Office-Assistant-App";
 
 type GitHubRelease = {
@@ -42,6 +43,7 @@ export async function latestRelease(): Promise<Release | null | "unavailable"> {
   return { version: data.tag_name, published: data.published_at, url: data.html_url, installerUrl: installer, assets };
 }
 
+/** A release made from a fixed installer address, when the GitHub release cannot be read. */
 function manual(url: string): Release {
   return { version: "", published: new Date().toISOString(), url: `https://github.com/${REPO_SLUG}/releases`, installerUrl: url, assets: [] };
 }

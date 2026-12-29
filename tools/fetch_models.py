@@ -33,10 +33,12 @@ TOKENIZER_FILES = ["*.json", "*.txt", "*.model", "*.spm", "vocab*", "merges.txt"
 
 
 def folder_size(path):
+    """Total size in bytes of the files below a folder."""
     return sum(os.path.getsize(os.path.join(d, f)) for d, _, files in os.walk(path) for f in files)
 
 
 def complete(path):
+    """True when a downloaded model folder has its config and weights."""
     has_weights = any(os.path.isfile(os.path.join(path, w)) for w in ("model.safetensors", "pytorch_model.bin"))
     return os.path.isfile(os.path.join(path, "config.json")) and has_weights
 
@@ -50,6 +52,7 @@ def hf_targets():
 
 
 def download_hf(repo, local_dir):
+    """Download a model from Hugging Face into a folder."""
     from huggingface_hub import model_info, snapshot_download
 
     files = {s.rfilename for s in model_info(repo).siblings}
@@ -61,6 +64,7 @@ def download_hf(repo, local_dir):
 
 
 def download_yolo():
+    """Download the YOLO detection model."""
     from ultralytics import YOLO
 
     os.makedirs(app_paths.MODELS_DIR, exist_ok=True)
@@ -73,6 +77,7 @@ def download_yolo():
 
 
 def main():
+    """Download the models the app needs (or only check them with --check)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="only report, do not download")
     args = parser.parse_args()

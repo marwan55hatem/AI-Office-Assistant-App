@@ -5,8 +5,10 @@
 
 export type Result<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error: string };
 
+/** Marker header the server requires, so another site cannot send these requests for the user. */
 const HEADERS = { "x-oa-request": "1" };
 
+/** Send a request to the site's own API; network and server problems come back as a result, never as an exception. */
 async function call<T>(url: string, method = "GET", body?: unknown): Promise<Result<T>> {
   let response: Response;
   try {
@@ -49,6 +51,7 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
   return result;
 }
 
+/** Call an authentication route (sign-in, register, join, sign-out, session, socket token, forgot, reset). */
 export function authCall<T>(route: "login" | "register" | "join" | "logout" | "session" | "socket" | "forgot" | "reset", body?: unknown) {
   return call<T>(`/api/auth/${route}`, body === undefined && (route === "session" || route === "socket") ? "GET" : "POST", body);
 }

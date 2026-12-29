@@ -106,12 +106,14 @@ PATHS = {"task_urgent": "/tasks", "meeting_invite": "/calendar", "meeting_change
 
 @dataclass(frozen=True)
 class Rendered:
+    """A finished e-mail: subject, text and HTML."""
     subject: str
     text: str
     html: str
 
 
 def format_day(day: date, language: str) -> str:
+    """A date in words in English or Arabic."""
     if language == "ar":
         return f"{_AR_DAYS[day.weekday()]} {day.day} {_AR_MONTHS[day.month - 1]} {day.year}"
     return f"{day:%a} {day.day} {day:%b %Y}"
@@ -140,6 +142,7 @@ def format_moment(value: str, language: str) -> str:
 
 
 def render(template: str, language: str, payload: dict, recipient_name: str, link_base: str) -> Rendered:
+    """Fill an e-mail template for one person in their language."""
     if template not in TEMPLATES:
         raise ValueError(f"unknown template {template!r}")
     language = language if language in LANGUAGES else "en"

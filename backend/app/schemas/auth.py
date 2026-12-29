@@ -16,10 +16,12 @@ Code = Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max
 
 
 class Strict(BaseModel):
+    """Base of request bodies: unknown fields are refused."""
     model_config = ConfigDict(extra="forbid")
 
 
 class RegisterCompany(Strict):
+    """Body to create a company and its first manager."""
     company_name: Name
     owner_name: Name
     email: EmailStr
@@ -27,11 +29,13 @@ class RegisterCompany(Strict):
 
 
 class Login(Strict):
+    """Body to sign in."""
     email: EmailStr
     password: Annotated[str, Field(min_length=1, max_length=128)]
 
 
 class RefreshRequest(Strict):
+    """Body to exchange a refresh token for new tokens."""
     refresh_token: Annotated[str, Field(min_length=20, max_length=2000)]
 
 
@@ -45,12 +49,14 @@ class Join(Strict):
 
     @model_validator(mode="after")
     def _one_way_to_join(self):
+        """Exactly one of invite token and company code must be given."""
         if bool(self.invite_token) == bool(self.company_code):
             raise ValueError("give either invite_token or company_code")
         return self
 
 
 class TokenPair(BaseModel):
+    """The access token and the refresh token returned after sign-in."""
     access_token: str
     refresh_token: str
     token_type: Literal["bearer"] = "bearer"
@@ -58,6 +64,7 @@ class TokenPair(BaseModel):
 
 
 class UserOut(BaseModel):
+    """A user as the API returns it (never the password)."""
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     email: str
@@ -71,6 +78,7 @@ class UserOut(BaseModel):
 
 
 class CompanyOut(BaseModel):
+    """A company as the API returns it."""
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     name: str
@@ -78,20 +86,24 @@ class CompanyOut(BaseModel):
 
 
 class MeOut(BaseModel):
+    """The signed-in user together with the company."""
     user: UserOut
     company: CompanyOut
 
 
 class JoinResult(BaseModel):
+    """Answer to joining: the account waits for a manager's approval."""
     status: Literal["pending"] = "pending"
     message: str = "Your account was created and is waiting for a manager's approval."
 
 
 class InviteCreate(Strict):
+    """Body to create an invite link, optionally tied to an e-mail."""
     email: EmailStr | None = None
 
 
 class InviteOut(BaseModel):
+    """An invite as the API returns it."""
     id: uuid.UUID
     email: str | None
     expires_at: datetime
@@ -100,28 +112,34 @@ class InviteOut(BaseModel):
 
 
 class UserStatusChange(Strict):
+    """Body for a manager to activate or disable a user."""
     status: Literal["active", "disabled"]
 
 
 class ProfileUpdate(Strict):
+    """Body to change the display name."""
     full_name: Name
 
 
 class PreferencesUpdate(Strict):
     #: optional e-mails (meetings); urgent-task e-mails are always sent
+    """Body to change the e-mail preferences."""
     email_notifications: bool | None = None
     language: Literal["en", "ar"] | None = None
 
 
 class PasswordForgot(Strict):
+    """Body to ask for a password-reset e-mail."""
     email: EmailStr
 
 
 class PasswordReset(Strict):
+    """Body to set a new password with a reset token."""
     token: Annotated[str, Field(min_length=20, max_length=200)]
     new_password: Password
 
 
 class PasswordChange(Strict):
+    """Body to change the password while signed in."""
     current_password: Annotated[str, Field(min_length=1, max_length=128)]
     new_password: Password

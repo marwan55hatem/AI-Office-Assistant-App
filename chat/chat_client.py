@@ -19,11 +19,15 @@ class ChatClient:
     """
 
     def __init__(self, db, user_id: int, backend: Optional[ChatBackend] = None):
+        """The chat object the screens use; the backend (local or cloud) is chosen from the database."""
         self.db = db
         self.user_id = user_id
         self.backend: ChatBackend = backend if backend is not None else self._build_backend()
 
     def _build_backend(self) -> ChatBackend:
+        """Use the online backend when the app is configured for it; fall back to the local assistant if it is
+        not available.
+        """
         if config.BACKEND == "cloud":
             try:
                 from chat.backend_cloud import CloudBackend

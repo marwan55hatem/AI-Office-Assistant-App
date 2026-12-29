@@ -47,16 +47,19 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 class MessageIn(BaseModel):
+    """Body to send a chat message."""
     model_config = ConfigDict(extra="forbid")
     body: Annotated[str, Field(min_length=1, max_length=MAX_MESSAGE_CHARS * 2)]
 
 
 class ReadIn(BaseModel):
+    """Body to mark messages as read up to an id."""
     model_config = ConfigDict(extra="forbid")
     up_to_id: int
 
 
 class MessageOut(BaseModel):
+    """A chat message as the API returns it, with its delivery and read times."""
     model_config = ConfigDict(from_attributes=True)
     id: int
     employee_id: uuid.UUID
@@ -69,11 +72,13 @@ class MessageOut(BaseModel):
 
 
 class Page(BaseModel):
+    """One page of messages and whether older ones exist."""
     messages: list[MessageOut]
     has_more: bool
 
 
 class Conversation(BaseModel):
+    """One line of the manager's conversation list: the employee, the last message and the unread count."""
     employee_id: uuid.UUID
     employee_name: str
     employee_status: str
@@ -93,10 +98,12 @@ def _conversation_user(principal, employee_id: uuid.UUID) -> User:
 
 
 def _managers(session, company_id) -> list[User]:
+    """The active managers of the company."""
     return UserRepository(session, company_id).list(User.role == "manager", User.status == "active")
 
 
 def _participants(session, company_id, employee: User) -> list[uuid.UUID]:
+    """Everyone who may read a conversation: its employee and all active managers."""
     return [employee.id] + [m.id for m in _managers(session, company_id)]
 
 
@@ -108,6 +115,7 @@ def _from_other_side(principal, employee_id):
 
 
 def _event(kind: str, **data) -> dict:
+    """Build a live event (message, read, delivered, typing) for the socket."""
     return {"type": kind, **data}
 
 
@@ -121,10 +129,14 @@ def _named(session, company_id, messages) -> list[MessageOut]:
 
 
 def _push_after_commit(principal, user_ids, event: dict) -> None:
+    """Publish a live event only after the database commit, so no one hears about a message that was rolled back.
+
+    """
     after_commit(principal.session, lambda: hub.publish(principal.company_id, user_ids, event))
 
 
 def _clean(body: str) -> str:
+    """Remove control characters and surrounding blanks; an empty message is refused."""
     text = _CONTROL.sub("", body.replace("\r\n", "\n")).strip()
     if not text:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is empty")
@@ -169,6 +181,7 @@ def conversations(principal: CurrentUser):
 
 @router.get("/unread-count")
 def unread_count(principal: CurrentUser) -> dict:
+    """How many messages the caller has not read yet."""
     other_side = Message.sender_id == Message.employee_id if principal.is_manager else \
         Message.sender_id != Message.employee_id
     query = select(func.count()).select_from(Message).where(
@@ -220,6 +233,7 @@ def _mark_delivered(principal, employee: User, rows: list[Message]) -> None:
 # ---------------------------------------------------------------- writing
 @router.post("/{employee_id}/messages", response_model=MessageOut, status_code=status.HTTP_201_CREATED)
 def send(employee_id: uuid.UUID, body: MessageIn, principal: CurrentUser):
+    """Store a message from the caller in a conversation and push it live to the other side."""
     employee = _conversation_user(principal, employee_id)
     if employee.status != "active":
         raise HTTPException(status.HTTP_409_CONFLICT, "This employee's account is disabled")
@@ -312,6 +326,7 @@ def _authenticate(token: str):
 
 
 def _typing_targets(company_id, user_id, role, employee_id) -> list | None:
+    """Who should see the 'typing' hint of this user in this conversation; None when it is not allowed."""
     with transaction(company_id) as session:
         employee = UserRepository(session, company_id).get(employee_id)
         if employee is None or employee.role != "employee":
@@ -380,6 +395,7 @@ async def live(socket: WebSocket):
 
 
 async def _close(socket: WebSocket, code: int) -> None:
+    """Close the socket with a code, ignoring errors if it is already closed."""
     try:
         await socket.close(code=code)
     except Exception:

@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { apiCompany, PASSWORD, signIn } from "./helpers";
 
+/** Docker compose file of the test API. */
 const COMPOSE = path.resolve(__dirname, "../../backend/docker-compose.yml");
 
 /** The newest reset link the API queued (the test API runs without its mail sender, so the

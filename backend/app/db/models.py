@@ -18,19 +18,23 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class Base(DeclarativeBase):
+    """Base class of all tables."""
     pass
 
 
 def _uuid_pk():
+    """A random UUID primary key."""
     return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
 
 def _company_id():
+    """The company column every tenant table has; row-level security filters on it."""
     return mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"),
                          nullable=False, index=True)
 
 
 def _created():
+    """A timestamp column filled by the database when the row is created."""
     return mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
@@ -43,6 +47,7 @@ TENANT_TABLES = (
 
 
 class Company(Base):
+    """A company: the tenant that owns all other rows."""
     __tablename__ = "companies"
     id: Mapped[uuid.UUID] = _uuid_pk()
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -51,6 +56,7 @@ class Company(Base):
 
 
 class User(Base):
+    """A person who signs in: a manager or an employee of one company."""
     __tablename__ = "users"
     id: Mapped[uuid.UUID] = _uuid_pk()
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -77,11 +83,13 @@ class User(Base):
 
 
 def _user_fk(column: str, name: str, ondelete: str = "CASCADE"):
+    """Foreign key to a user of the same company, so a row can never point at another company's user."""
     return ForeignKeyConstraint(["company_id", column], ["users.company_id", "users.id"],
                                 name=name, ondelete=ondelete)
 
 
 class RefreshToken(Base):
+    """A refresh token that was issued to a user; can be revoked."""
     __tablename__ = "refresh_tokens"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)   # the JWT's jti
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -94,6 +102,7 @@ class RefreshToken(Base):
 
 
 class Invite(Base):
+    """An invite link a manager created for a new employee."""
     __tablename__ = "invites"
     id: Mapped[uuid.UUID] = _uuid_pk()
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -121,6 +130,7 @@ class PasswordReset(Base):
 
 
 class WorkSession(Base):
+    """One work session of an employee with its focus, distraction and away seconds."""
     __tablename__ = "sessions"
     id: Mapped[uuid.UUID] = _uuid_pk()
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -147,6 +157,7 @@ class WorkSession(Base):
 
 
 class Event(Base):
+    """A session event such as focus, distraction or away, with its time."""
     __tablename__ = "events"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -168,6 +179,7 @@ class Event(Base):
 
 
 class Task(Base):
+    """A task for an employee, with priority, deadline and done state."""
     __tablename__ = "tasks"
     id: Mapped[uuid.UUID] = _uuid_pk()
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -189,6 +201,7 @@ class Task(Base):
 
 
 class CalendarEvent(Base):
+    """A calendar event of the company."""
     __tablename__ = "calendar_events"
     id: Mapped[uuid.UUID] = _uuid_pk()
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -207,6 +220,7 @@ class CalendarEvent(Base):
 
 
 class CalendarAttendee(Base):
+    """A person invited to a calendar event."""
     __tablename__ = "calendar_attendees"
     company_id: Mapped[uuid.UUID] = _company_id()
     event_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
@@ -219,6 +233,7 @@ class CalendarAttendee(Base):
 
 
 class Document(Base):
+    """A knowledge document that AI Chat can use."""
     __tablename__ = "documents"
     id: Mapped[uuid.UUID] = _uuid_pk()
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -238,6 +253,7 @@ class Document(Base):
 
 
 class AIUsage(Base):
+    """How many language-model answers a company used on a day (the daily limit)."""
     __tablename__ = "ai_usage"
     company_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"),
                                                   primary_key=True)
@@ -248,6 +264,7 @@ class AIUsage(Base):
 
 
 class MeetingRequest(Base):
+    """A meeting request from an employee, with the proposed times and its status."""
     __tablename__ = "meeting_requests"
     id: Mapped[uuid.UUID] = _uuid_pk()
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -278,6 +295,7 @@ class MeetingRequest(Base):
 
 
 class Message(Base):
+    """A chat message between a manager and an employee."""
     __tablename__ = "messages"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -297,6 +315,7 @@ class Message(Base):
 
 
 class Notification(Base):
+    """An in-app notification for a user."""
     __tablename__ = "notifications"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     company_id: Mapped[uuid.UUID] = _company_id()
@@ -354,6 +373,7 @@ class AIChat(Base):
 
 
 class AIMessage(Base):
+    """A message of an AI Chat conversation."""
     __tablename__ = "ai_messages"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     company_id: Mapped[uuid.UUID] = _company_id()

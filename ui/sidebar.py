@@ -49,6 +49,7 @@ class Sidebar(QFrame):
     logout_requested = pyqtSignal()
 
     def __init__(self, user, items, parent=None):
+        """The left navigation bar with the items for this role, unread badges and a collapse button."""
         super().__init__(parent)
         self.setObjectName("Sidebar")
         self.user = user or {}
@@ -77,6 +78,9 @@ class Sidebar(QFrame):
     #  Construction
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the brand header, the navigation items, the user card with its sign-out button and the collapse
+        button.
+        """
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             theme.SP_3, theme.SP_3, theme.SP_3, theme.SP_3
@@ -174,6 +178,7 @@ class Sidebar(QFrame):
         layout.addWidget(self.logout_icon_button, 0, Qt.AlignHCenter)
 
     def _make_item(self, key, icon, label):
+        """Build one navigation button with its icon, label and badge."""
         button = QPushButton()
         button.setObjectName("SidebarItem")
         button.setCheckable(True)
@@ -221,6 +226,7 @@ class Sidebar(QFrame):
         return button
 
     def _on_item_toggled(self, key, icon_label, text_label, active):
+        """Highlight the selected item and fade the others."""
         self._mark_active(icon_label, text_label, active)
         self._paint_icon(key, active)
 
@@ -239,18 +245,21 @@ class Sidebar(QFrame):
 
     @staticmethod
     def _mark_active(icon_label, text_label, active):
+        """Colour an item's icon and label as selected or not."""
         for label in (icon_label, text_label):
             label.setProperty("active", "true" if active else "false")
             theme.repolish(label)
 
     @staticmethod
     def _divider():
+        """A thin horizontal line between groups."""
         line = QFrame()
         line.setObjectName("Divider")
         line.setFixedHeight(1)
         return line
 
     def _initials(self):
+        """Up to two initials of the user's name for the avatar."""
         parts = [part for part in str(self.full_name).split() if part]
         if not parts:
             return "?"
@@ -298,6 +307,7 @@ class Sidebar(QFrame):
         self._refresh_badge(key)
 
     def _refresh_badge(self, key):
+        """Show the unread badge of an item, or put the count in the tooltip when collapsed."""
         badge = self._badges[key]
         count = self._badge_counts.get(key, 0)
         badge.setVisible(count > 0 and not self._collapsed)
@@ -319,13 +329,16 @@ class Sidebar(QFrame):
     #  Collapse animation
     # ------------------------------------------------------------------ #
     def _target_width(self):
+        """Width of the sidebar for the current state."""
         return self.COLLAPSED_WIDTH if self._collapsed else self.EXPANDED_WIDTH
 
     def _apply_width(self, width):
+        """Set the sidebar to a width at once."""
         self.setMinimumWidth(width)
         self.setMaximumWidth(width)
 
     def _animate_to(self, collapsed):
+        """Slide between the wide and icon-only sidebar and remember the choice."""
         if collapsed == self._collapsed:
             return
 
@@ -351,6 +364,7 @@ class Sidebar(QFrame):
         group.start(QParallelAnimationGroup.DeleteWhenStopped)
 
     def _on_animation_finished(self):
+        """Settle the layout when the slide ends."""
         self._apply_width(self._target_width())
         self._apply_collapsed_visuals()
 
@@ -387,9 +401,11 @@ class Sidebar(QFrame):
     # ------------------------------------------------------------------ #
     @staticmethod
     def _settings():
+        """The saved settings store of the app."""
         return QSettings(SETTINGS_ORGANISATION, SETTINGS_APPLICATION)
 
     def _restore_collapsed(self):
+        """The saved choice of collapsed or wide (False the first time)."""
         settings = self._settings()
         value = settings.value(SETTINGS_KEY, settings.value("collapsed", False))
         if isinstance(value, str):
@@ -397,6 +413,7 @@ class Sidebar(QFrame):
         return bool(value)
 
     def _save_collapsed(self, collapsed):
+        """Save the choice of collapsed or wide."""
         settings = self._settings()
         settings.setValue(SETTINGS_KEY, bool(collapsed))
         settings.sync()

@@ -55,6 +55,7 @@ class SignupScreen(QWidget):
     signup_done = pyqtSignal()
 
     def __init__(self, db=None, parent=None):
+        """The 'join a company' screen: name, e-mail, password and a company code or invite."""
         super().__init__(parent)
         self.db = db
         self._build_ui()
@@ -63,6 +64,7 @@ class SignupScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the page around the sign-up card."""
         outer = QVBoxLayout(self)
         outer.setContentsMargins(theme.SP_6, theme.SP_6, theme.SP_6, theme.SP_6)
         outer.addStretch(1)
@@ -70,6 +72,7 @@ class SignupScreen(QWidget):
         outer.addStretch(1)
 
     def _build_card(self):
+        """Build the form card with its fields and buttons."""
         card, layout = build_auth_card(self, margins=(48, 24, 48, 28))
         self._add_back_button(layout)
         add_brand(layout, "users", "Join your company", "Your manager will review your request", wrap_subtitle=True)
@@ -163,14 +166,17 @@ class SignupScreen(QWidget):
     #  Logic
     # ------------------------------------------------------------------ #
     def _show_error(self, message):
+        """Show a problem under the form."""
         self.error_label.setText(message)
         self.error_label.setVisible(True)
 
     def _clear_error(self):
+        """Hide the problem text."""
         self.error_label.clear()
         self.error_label.setVisible(False)
 
     def _clear_fields(self):
+        """Empty the form (and the password fields) after leaving the screen."""
         self.full_name_input.clear()
         self.username_input.clear()
         self.code_input.clear()
@@ -178,6 +184,7 @@ class SignupScreen(QWidget):
         self.confirm_input.clear()
 
     def _on_submit(self):
+        """Check the form and send the join request; the account then waits for a manager's approval."""
         full_name = self.full_name_input.text().strip()
         username = self.username_input.text().strip()
         code_or_link = self.code_input.text().strip()

@@ -7,11 +7,13 @@ import { getDictionary, hasLocale } from "@/lib/i18n";
 import { alternates, pageLocale } from "@/lib/page";
 import { latestRelease } from "@/lib/server/release";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/download">): Promise<Metadata> {
   const { lang } = await params;
   return hasLocale(lang) ? { title: getDictionary(lang).download.title, alternates: alternates(lang, "/download") } : {};
 }
 
+/** The Download page: the latest installer of the desktop app. */
 export default async function Download({ params }: PageProps<"/[lang]/download">) {
   const { lang, t } = await pageLocale(params);
   const d = t.download;

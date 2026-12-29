@@ -48,6 +48,7 @@ def period_range(key: str, today: date, custom=None):
 
 
 def point_label(day) -> str:
+    """Short axis label for a day, such as 'Dec 5'."""
     moment = date.fromisoformat(str(day)) if not isinstance(day, date) else day
     return f"{moment:%b} {moment.day}"
 
@@ -59,10 +60,12 @@ class ReportLoader(QThread):
     failed = pyqtSignal(int, str)
 
     def __init__(self, reports, generation, params, list_employees, parent=None):
+        """Background loader for one report request; generation lets the screen ignore answers to old filters."""
         super().__init__(parent)
         self.reports, self.generation, self.params, self.list_employees = reports, generation, params, list_employees
 
     def run(self):
+        """Fetch the team overview or one employee's report and emit it, or emit the failure message."""
         p = self.params
         try:
             employees = self.list_employees()
@@ -95,10 +98,12 @@ class RankingFetcher(QThread):
     failed = pyqtSignal(str)
 
     def __init__(self, reports, params, parent=None):
+        """Background fetch of the whole ranking, used when exporting."""
         super().__init__(parent)
         self.reports, self.params = reports, params
 
     def run(self):
+        """Fetch the full ranking and emit it, or emit the failure message."""
         p = self.params
         try:
             self.done.emit(self.reports.whole_ranking(p["start"], p["end"], p["today"], p["sort"]))
@@ -115,6 +120,7 @@ class KpiCard(QFrame):
     """One figure with its change against the previous period."""
 
     def __init__(self, title, parent=None):
+        """A summary tile: a title, a big value and a small change line."""
         super().__init__(parent)
         self.setObjectName("Card")
         self.setMinimumHeight(132)
@@ -135,6 +141,7 @@ class KpiCard(QFrame):
         layout.addStretch(1)
 
     def set_content(self, title, value, delta, tone):
+        """Set the texts of the tile; tone colours the change line (good, bad or neutral)."""
         self.title.setText(title)
         self.value.setText(value)
         self.delta.setText(delta)
@@ -147,6 +154,7 @@ class KpiCard(QFrame):
         self.delta.setStyleSheet(f"color: {color}; font-weight: 600;")
 
     def changeEvent(self, event):
+        """Recolour the change line when the theme changes."""
         if event.type() in (QEvent.StyleChange, QEvent.PaletteChange):
             self._apply_tone()
         super().changeEvent(event)
@@ -156,6 +164,7 @@ class ReportsScreen(QWidget):
     """The Reports page."""
 
     def __init__(self, user=None, db=None, parent=None):
+        """The manager's Reports page: filters, summary tiles, charts, an employee table and CSV/PDF export."""
         super().__init__(parent)
         self.user = user or {"id": None, "full_name": "Manager"}
         self.db = db
@@ -173,6 +182,7 @@ class ReportsScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the scrolling page: filters, tiles, charts and the table."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
@@ -254,6 +264,7 @@ class ReportsScreen(QWidget):
         self._set_available(self.reports is not None)
 
     def _build_filters(self):
+        """Build the period, employee and custom-date controls."""
         row = QHBoxLayout()
         row.setSpacing(theme.SP_3)
         self.period_combo = QComboBox()
@@ -293,6 +304,7 @@ class ReportsScreen(QWidget):
         return row
 
     def _build_table_card(self):
+        """Build the employee table with its sort box, paging and export buttons."""
         card, layout = make_card("Employees", "Double-click a row to compare that employee with the team.")
         self.table_card = card
         controls = QHBoxLayout()
@@ -346,6 +358,7 @@ class ReportsScreen(QWidget):
     #  Filters and loading
     # ------------------------------------------------------------------ #
     def _selected_range(self):
+        """The start and end date of the chosen period (preset or custom)."""
         key = self.period_combo.currentData()
         custom = None
         if key == "custom":
@@ -354,28 +367,33 @@ class ReportsScreen(QWidget):
         return period_range(key, date.today(), custom)
 
     def _params(self):
+        """The current filters as the parameters of a report request."""
         start, end = self._selected_range()
         return {"start": start, "end": end, "today": date.today(), "employee_id": self.employee_combo.currentData(),
                 "limit": PAGE_SIZE, "offset": self._offset, "sort": self.sort_combo.currentData()}
 
     def _period_changed(self):
+        """Show the date boxes only for a custom period, then reload."""
         custom = self.period_combo.currentData() == "custom"
         self.from_edit.setVisible(custom)
         self.to_edit.setVisible(custom)
         self._filters_changed()
 
     def _filters_changed(self, *_args):
+        """Go back to the first page and reload; ignored while the filters are being filled."""
         if self._building:
             return
         self._offset = 0
         self.refresh()
 
     def _sort_changed(self):
+        """Go back to the first page and reload with the new sort order."""
         if not self._building:
             self._offset = 0
             self.refresh()
 
     def _page(self, step):
+        """Move the table one page forward or back and reload."""
         self._offset = max(0, self._offset + step * PAGE_SIZE)
         self.refresh()
 
@@ -393,20 +411,24 @@ class ReportsScreen(QWidget):
         loader.start()
 
     def _list_employees(self):
+        """The employees for the filter box; empty when the list cannot be read."""
         try:
             return list(self.db.get_all_employees())
         except Exception:
             return []
 
     def _show_notice(self, text):
+        """Show an error text, or hide it when empty."""
         self.notice.setText(text)
         self.notice.setVisible(bool(text))
 
     def _on_failed(self, generation, message):
+        """Show the failure of the newest request; failures of old requests are ignored."""
         if generation == self._generation:
             self._show_notice(message)
 
     def _on_loaded(self, generation, payload):
+        """Show the newest answer; answers to filters that have since changed are dropped."""
         if generation != self._generation:
             return                                   # the filters changed meanwhile
         self._show_notice("")
@@ -417,6 +439,7 @@ class ReportsScreen(QWidget):
         self._render(self._bundle)
 
     def _fill_employees(self, employees):
+        """Refill the employee box only when the list really changed, keeping the selection."""
         names = [(e["full_name"], e["id"]) for e in employees]
         if names == self._employees:
             return
@@ -432,6 +455,7 @@ class ReportsScreen(QWidget):
         self._building = False
 
     def _open_employee(self, row, _column):
+        """Double-click on a table row: show that employee's report."""
         item = self.table.item(row, 0)
         index = self.employee_combo.findData(item.data(Qt.UserRole)) if item else -1
         if index >= 0:
@@ -441,6 +465,7 @@ class ReportsScreen(QWidget):
     #  Drawing
     # ------------------------------------------------------------------ #
     def _render(self, bundle):
+        """Fill the tiles and charts for the team or the selected employee."""
         employee_mode = bundle["employee"] is not None
         report = bundle["employee"] or bundle["overview"]
         for card, (title, value, delta, tone) in zip(self.kpi_cards, report_export.kpi_cards(bundle)):
@@ -455,6 +480,7 @@ class ReportsScreen(QWidget):
         self.apps_chart.set_slices(slices, center=hours_text(sum(a["seconds"] for a in report["apps"]) / 3600) if slices else "")
 
     def _render_team(self, report, trends):
+        """Team view: focus trend, daily hours, focus per employee, attendance, and the employee table."""
         points = trends["points"]
         labels = [point_label(p["start"]) for p in points]
         self.trend_chart.set_series(labels, [p["focus_pct"] if p["tracked_seconds"] else None for p in points],
@@ -473,6 +499,7 @@ class ReportsScreen(QWidget):
         self._fill_table(rows, page)
 
     def _render_employee(self, report):
+        """Employee view: the focus trend against the team, daily hours, and a comparison with the team average."""
         daily = report["daily"]
         labels = [point_label(p["start"]) for p in daily]
         self.trend_chart.set_series(
@@ -488,6 +515,7 @@ class ReportsScreen(QWidget):
             ("Away", mine["away_pct"], f"{mine['away_pct']:g}% (team {team['away_pct']:g}%)")])
 
     def _fill_table(self, rows, page):
+        """Fill the table with one page of rows and update the paging buttons."""
         self.table.setRowCount(0)
         for r in rows:
             row = self.table.rowCount()
@@ -512,6 +540,7 @@ class ReportsScreen(QWidget):
     #  Export
     # ------------------------------------------------------------------ #
     def _export(self, kind):
+        """Ask where to save, fetch the whole ranking in the background and write the file."""
         if self._bundle is None or self.reports is None:
             return
         params = self._params()
@@ -532,6 +561,7 @@ class ReportsScreen(QWidget):
         fetcher.start()
 
     def _write(self, kind, path, rows):
+        """Write the CSV or PDF file and show a message about the result."""
         bundle = dict(self._bundle, ranking=rows)
         try:
             if kind == "csv":

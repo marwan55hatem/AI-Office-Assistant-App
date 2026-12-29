@@ -9,10 +9,12 @@ import { fill } from "@/lib/i18n";
 
 type Counts = { active: number; pending: number; waiting: number; unread: number; focus: number | null; tracked: number };
 
+/** A date as YYYY-MM-DD in local time. */
 function iso(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Load the numbers of the overview tiles in parallel; managers get more of them. */
 async function loadCounts(manager: boolean): Promise<Counts> {
   const end = new Date();
   const start = new Date(end.getTime() - 6 * 864e5);

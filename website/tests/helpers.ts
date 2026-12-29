@@ -1,9 +1,12 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
+/** Address of the API the end-to-end tests run against. */
 export const API = process.env.API_URL ?? "http://127.0.0.1:8766";
+/** Password used for the accounts the tests create. */
 export const PASSWORD = "correct horse battery";
 
 let counter = 0;
+/** A new unique e-mail address for each test. */
 export function unique(prefix: string) {
   counter += 1;
   return `${prefix}${Date.now().toString(36)}${counter}${Math.random().toString(36).slice(2, 6)}@northwind-demo.com`;
@@ -32,6 +35,7 @@ export async function apiEmployee(request: APIRequestContext, company: { headers
   return { email, id, headers: { authorization: `Bearer ${tokens.access_token}` } };
 }
 
+/** Sign in through the form of the page. */
 export async function signIn(page: Page, email: string, lang = "en") {
   await page.goto(`/${lang}/signin`);
   await page.getByLabel(lang === "en" ? "E-mail" : "البريد الإلكتروني").fill(email);

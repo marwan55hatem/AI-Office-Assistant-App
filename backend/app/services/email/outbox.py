@@ -31,12 +31,14 @@ def queue_email(session: Session, company_id: uuid.UUID, user: User, template: s
 
 
 def task_payload(task: Task, who: str) -> dict:
+    """What the 'new task' e-mail needs, and nothing more."""
     return {"title": task.title, "who": who,
             "date": task.deadline_date.isoformat() if task.deadline_date else None,
             "time": task.deadline_time.isoformat() if task.deadline_time else None}
 
 
 def meeting_payload(event: CalendarEvent, who: str) -> dict:
+    """What the 'new meeting' e-mail needs, and nothing more."""
     return {"title": event.title, "who": who, "date": event.event_date.isoformat(),
             "start": event.start_time.isoformat() if event.start_time else None,
             "end": event.end_time.isoformat() if event.end_time else None}

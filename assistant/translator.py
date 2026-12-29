@@ -92,6 +92,7 @@ def _prefer_ipv4_if_ipv6_is_broken(host="huggingface.co"):
 
 
 def _split_paragraphs(text):
+    """Split a text at blank lines."""
     return [block for block in re.split(r"\n\s*\n", text) if block.strip()]
 
 
@@ -107,6 +108,9 @@ class Translator:
     _cache = {}   # {(src_code, tgt_code): (tokenizer, model, device)}
 
     def __init__(self, src_lang, tgt_lang):
+        """Prepare to translate between two languages; the model loads on first use and is shared per language
+        pair.
+        """
         if src_lang not in SUPPORTED_LANGS:
             raise ValueError(f"Unsupported source language: {src_lang}")
         if tgt_lang not in SUPPORTED_LANGS:
@@ -207,6 +211,7 @@ class Translator:
     #  Translation
     # ------------------------------------------------------------------ #
     def _count_tokens(self, tokenizer, text):
+        """How many tokens a text has for the model."""
         return len(tokenizer.encode(text, add_special_tokens=False))
 
     def _chunks(self, tokenizer, paragraph):

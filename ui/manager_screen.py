@@ -29,12 +29,12 @@ from PyQt5.QtWidgets import (
     QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
-    QTimeEdit,
     QVBoxLayout,
     QWidget,
 )
 
 from ui import theme
+from ui.widgets import TimeField
 from ui.reports_screen import ReportsScreen
 from assistant.formatting import deadline_state, format_deadline
 from ui.calendar_screen import CalendarScreen, style_calendar_widget
@@ -92,6 +92,7 @@ class _Page(QWidget):
     """Shared plumbing for the manager pages (db, user, card helper)."""
 
     def __init__(self, user=None, db=None, parent=None):
+        """Keep the signed-in manager and the database for the page."""
         super().__init__(parent)
         self.user = user or {"id": 1, "full_name": "Admin Manager"}
         self.db = db
@@ -148,6 +149,7 @@ class EmployeeStatusPage(_Page):
     employees_changed = pyqtSignal()
 
     def __init__(self, user=None, db=None, parent=None):
+        """The Employees page: employees waiting for approval and today's status of everyone."""
         super().__init__(user=user, db=db, parent=parent)
 
         root = QVBoxLayout(self)
@@ -179,6 +181,7 @@ class EmployeeStatusPage(_Page):
         self._reload_pending()
 
     def _build_pending_card(self):
+        """Build the table of employees who joined and wait for approval."""
         self.pending_count_pill = QLabel("0 waiting")
         self.pending_count_pill.setObjectName("PillBadge")
         self.pending_count_pill.setAlignment(Qt.AlignCenter)
@@ -211,6 +214,7 @@ class EmployeeStatusPage(_Page):
 
 
     def _build_status_card(self):
+        """Build the table of today's employee status."""
         refresh_pill = QLabel("🔄 refreshes every 30s")
         refresh_pill.setObjectName("PillMuted")
         refresh_pill.setAlignment(Qt.AlignCenter)
@@ -243,6 +247,7 @@ class EmployeeStatusPage(_Page):
 
 
     def _refresh_table(self):
+        """Reload today's status of every employee."""
         self.table.setRowCount(0)
         # The "No employees yet." state merges all columns; drop the span or a
         # later real row would render inside the merged cell.
@@ -367,6 +372,7 @@ class EmployeeStatusPage(_Page):
 
 
     def _approve(self, user_id):
+        """Approve a waiting employee and refresh the list."""
         try:
             self.db.approve_user(user_id)
             QMessageBox.information(
@@ -378,6 +384,7 @@ class EmployeeStatusPage(_Page):
 
 
     def _reject(self, user_id):
+        """Reject a waiting employee and refresh the list."""
         try:
             self.db.reject_user(user_id)
             QMessageBox.information(
@@ -394,6 +401,7 @@ class SessionsHistoryPage(_Page):
     """Filterable session history with a per-session detail dialog."""
 
     def __init__(self, user=None, db=None, parent=None):
+        """The Sessions page: the history of work sessions with a detail view."""
         super().__init__(user=user, db=db, parent=parent)
 
         root = QVBoxLayout(self)
@@ -663,6 +671,7 @@ class TasksPage(_Page):
     """Assign a task to one employee, plus every task currently stored."""
 
     def __init__(self, user=None, db=None, parent=None):
+        """The Tasks page: tasks of one employee and the form that assigns a new task."""
         super().__init__(user=user, db=db, parent=parent)
         self.assign_priority = "normal"
 
@@ -682,6 +691,7 @@ class TasksPage(_Page):
         self.refresh()
 
     def _build_tasks_card(self):
+        """Build the table of the selected employee's tasks."""
         card, layout = self._card("\U0001F5C2  All Tasks")
 
         self.tasks_table = QTableWidget(0, len(TASK_HEADERS))
@@ -720,7 +730,11 @@ class TasksPage(_Page):
         if self.db is None:
             return rows
         try:
-            for employee in self.db.get_all_employees():
+            employees = self.db.get_all_employees()
+            warm_tasks = getattr(self.db, "warm_tasks", None)      # online: side by side, not one by one
+            if callable(warm_tasks):
+                warm_tasks([employee["id"] for employee in employees])
+            for employee in employees:
                 for task in self.db.get_tasks(employee["id"]):
                     rows.append((employee["full_name"], task))
         except Exception:
@@ -731,6 +745,7 @@ class TasksPage(_Page):
         return rows
 
     def _refresh_tasks(self):
+        """Reload the tasks of the selected employee."""
         rows = self._all_tasks()
         self.tasks_table.setRowCount(0)
         self.tasks_table.clearSpans()
@@ -835,6 +850,7 @@ class TasksPage(_Page):
         style_calendar_widget(self.deadline_date.calendarWidget())
 
     def _build_assign_card(self):
+        """Build the form that gives a task to an employee."""
         card = QFrame()
         card.setObjectName("Card")
         theme.apply_card_shadow(card)
@@ -908,8 +924,7 @@ class TasksPage(_Page):
         self.deadline_date.setMinimumWidth(190)
         self.deadline_date.setEnabled(False)
 
-        self.deadline_time = QTimeEdit(QTime(14, 0))
-        self.deadline_time.setDisplayFormat("HH:mm")
+        self.deadline_time = TimeField(QTime(14, 0))
         self.deadline_time.setMinimumWidth(120)
         self.deadline_time.setEnabled(False)
 
@@ -972,12 +987,14 @@ class TasksPage(_Page):
 
 
     def _set_priority(self, priority):
+        """Select normal or urgent for the new task."""
         self.assign_priority = priority
         theme.repolish(self.normal_button)
         theme.repolish(self.urgent_button)
 
 
     def _on_assign(self):
+        """Check the form and assign the task to the employee."""
         title = self.assign_title.text().strip()
         if not title:
             return
@@ -1032,6 +1049,7 @@ class ManagerScreen(ShellNavigationMixin, QWidget):
     logout_requested = pyqtSignal()
 
     def __init__(self, user=None, db=None, parent=None):
+        """The manager's window: the sidebar and a stack of pages, wired to the database."""
         super().__init__(parent)
         self.user = user or {"id": 1, "full_name": "Admin Manager"}
         self.db = db
@@ -1138,25 +1156,31 @@ class ManagerScreen(ShellNavigationMixin, QWidget):
     #  Compatibility helpers (previous single-screen API)
     # ------------------------------------------------------------------ #
     def _reload_all(self):
+        """Reload the employee, session and task pages."""
         for page in (self.employees_page, self.sessions_page, self.tasks_page):
             page.refresh()
 
     def _reload_history(self):
+        """Reload the sessions history."""
         self.sessions_page._reload_history()
 
     def _reload_pending(self):
+        """Reload the list of employees waiting for approval."""
         self.employees_page._reload_pending()
 
     def _reload_assign_combo(self):
+        """Reload the employee list of the assign-task form."""
         self.tasks_page._reload_assign_combo()
 
     def _initials(self):
+        """Up to two initials of the manager's name ('?' when empty)."""
         parts = [part for part in str(self.full_name).split() if part]
         if not parts:
             return "?"
         return "".join(part[0].upper() for part in parts[:2]) or "?"
 
     def _open_session_detail(self, session_id):
+        """Show the detail of a session on the sessions page."""
         self.sessions_page._open_session_detail(session_id)
 
     def _open_reports_dialog(self):

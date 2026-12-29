@@ -29,12 +29,14 @@ class CameraThread(QThread):
     error = pyqtSignal(str)
 
     def __init__(self, camera_index=0, parent=None):
+        """A thread that reads the camera and runs the detector."""
         super().__init__(parent)
         self.camera_index = camera_index
         self._running = False
         self.detector = None
 
     def run(self):
+        """Load the detector, open the camera and emit pictures and results until stopped."""
         self._running = True
 
         try:

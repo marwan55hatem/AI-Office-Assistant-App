@@ -28,6 +28,7 @@ def split_segments(text):
     segments, buffer, in_code, lang = [], [], False, ""
 
     def flush_text():
+        """Close the text segment that is being collected."""
         body = "\n".join(buffer).strip("\n")
         if body.strip():
             segments.append(Segment("text", body, "", True))

@@ -30,12 +30,14 @@ class ScreenThread(QThread):
     app_update = pyqtSignal(str)               # program name ("Chrome"), never a window title
 
     def __init__(self, parent=None):
+        """A thread that watches the active window once a second."""
         super().__init__(parent)
         self._running = False
         self._input = None
         self._monitor = None
 
     def run(self):
+        """Read the active window, classify it and emit the result until stopped."""
         self._running = True
         # Kept as an attribute (not a local) so the WhatsApp timer state can be
         # inspected while the session runs.

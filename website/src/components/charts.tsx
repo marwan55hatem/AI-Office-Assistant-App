@@ -10,6 +10,7 @@ function niceMax(value: number): number {
 
 type Series = { name: string; color: string; values: (number | null)[]; dashed?: boolean };
 
+/** Line chart of one or more series (drawn as SVG, with a text summary for screen readers). */
 export function LineChart({ labels, series, max = 100, unit = "%", summary }: {
   labels: string[]; series: Series[]; max?: number; unit?: string; summary: string;
 }) {
@@ -56,6 +57,7 @@ export function LineChart({ labels, series, max = 100, unit = "%", summary }: {
   );
 }
 
+/** Stacked bar chart, for example focus, distraction and away hours per day. */
 export function StackedBars({ labels, rows, colors, names, summary, unit = "h", width = 720 }: {
   labels: string[]; rows: number[][]; colors: string[]; names: string[]; summary: string; unit?: string; width?: number;
 }) {
@@ -95,8 +97,10 @@ export function StackedBars({ labels, rows, colors, names, summary, unit = "h", 
   );
 }
 
+/** Colours of the donut slices. */
 const DONUT = ["#2563eb", "#0f766e", "#c2410c", "#7c3aed", "#0891b2", "#db2777"];
 
+/** Donut chart of shares of a whole, for example time per application. */
 export function Donut({ slices, center, summary }: { slices: { name: string; value: number; caption: string }[];
   center: string; summary: string }) {
   const total = slices.reduce((s, x) => s + x.value, 0) || 1;

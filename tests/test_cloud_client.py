@@ -435,3 +435,75 @@ def test_settings_email_card_is_hidden_offline_mode(qt_app, db, marwan):
     screen = SettingsScreen(user=marwan, db=db)                      # the local database sends no e-mail
     assert screen.email_card.isHidden()
     screen.deleteLater()
+
+
+# ------------------------------------------------------------------ edge fallback (cloud/api.py)
+def _fake_network(monkeypatch, failing_host):
+    """Connections to ``failing_host`` cannot be opened; anything sent by address succeeds."""
+    from cloud import api
+    addresses = {"api.example.up.railway.app": "10.0.0.1", "web.example.up.railway.app": "10.0.0.2"}
+    monkeypatch.setattr(api.socket, "getaddrinfo",
+                        lambda host, port, family: [(family, 1, 6, "", (addresses[host], port))])
+    sent = []
+
+    def handle_request(self, request):
+        sent.append((request.url.host, request.headers["Host"], request.extensions.get("sni_hostname")))
+        if request.url.host == failing_host:
+            raise httpx.ConnectTimeout("dropped", request=request)
+        return httpx.Response(200, json={"status": "ok"}, request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle_request)
+    return sent
+
+
+def test_a_connection_that_cannot_open_is_tried_through_the_fallback_edge(monkeypatch):
+    from cloud.api import EdgeFallbackTransport
+    sent = _fake_network(monkeypatch, failing_host="api.example.up.railway.app")
+    with httpx.Client(transport=EdgeFallbackTransport("web.example.up.railway.app")) as client:
+        assert client.get("https://api.example.up.railway.app/health").json() == {"status": "ok"}
+    # second try goes to the other edge address, still naming the API (TLS checks the API's certificate)
+    assert sent == [("api.example.up.railway.app", "api.example.up.railway.app", None),
+                    ("10.0.0.2", "api.example.up.railway.app", "api.example.up.railway.app")]
+
+
+def test_without_a_fallback_host_the_error_is_kept(monkeypatch):
+    from cloud.api import EdgeFallbackTransport
+    _fake_network(monkeypatch, failing_host="api.example.up.railway.app")
+    with httpx.Client(transport=EdgeFallbackTransport(None)) as client:
+        with pytest.raises(httpx.ConnectTimeout):
+            client.get("https://api.example.up.railway.app/health")
+
+
+def test_the_fallback_host_is_used_only_for_railway_addresses(monkeypatch):
+    from cloud import config
+    monkeypatch.delenv("OFFICE_API_FALLBACK_HOST", raising=False)
+    monkeypatch.setenv("OFFICE_API_URL", "https://x-production.up.railway.app")
+    assert config.fallback_host() == config.RAILWAY_FALLBACK_HOST
+    monkeypatch.setenv("OFFICE_API_URL", "http://127.0.0.1:8000")
+    assert config.fallback_host() is None
+    monkeypatch.setenv("OFFICE_API_FALLBACK_HOST", "")
+    monkeypatch.setenv("OFFICE_API_URL", "https://x-production.up.railway.app")
+    assert config.fallback_host() is None
+
+
+def test_after_the_fallback_saved_a_request_it_goes_first(monkeypatch):
+    from cloud.api import EdgeFallbackTransport
+    sent = _fake_network(monkeypatch, failing_host="api.example.up.railway.app")
+    with httpx.Client(transport=EdgeFallbackTransport("web.example.up.railway.app")) as client:
+        for _ in range(3):
+            assert client.get("https://api.example.up.railway.app/health").status_code == 200
+    # the first request pays for one failed try; the next two go straight to the address that works
+    assert [entry[0] for entry in sent] == ["api.example.up.railway.app", "10.0.0.2", "10.0.0.2", "10.0.0.2"]
+
+
+def test_the_preferred_fallback_is_dropped_when_it_stops_working(monkeypatch):
+    from cloud.api import EdgeFallbackTransport
+    _fake_network(monkeypatch, failing_host="api.example.up.railway.app")
+    transport = EdgeFallbackTransport("web.example.up.railway.app")
+    with httpx.Client(transport=transport) as client:
+        client.get("https://api.example.up.railway.app/health")          # remembers 10.0.0.2
+        assert transport._edge_address == "10.0.0.2"
+        sent = _fake_network(monkeypatch, failing_host="10.0.0.2")      # now that one drops connections
+        assert client.get("https://api.example.up.railway.app/health").status_code == 200
+    assert [entry[0] for entry in sent] == ["10.0.0.2", "api.example.up.railway.app"]
+    assert transport._edge_address is None                               # back to the normal order

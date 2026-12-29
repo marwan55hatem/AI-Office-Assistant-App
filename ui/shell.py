@@ -2,7 +2,9 @@
 
 import logging
 
-from PyQt5.QtWidgets import QVBoxLayout, QWidget
+from PyQt5.QtWidgets import (
+    QAbstractSpinBox, QApplication, QComboBox, QLineEdit, QPlainTextEdit, QTextEdit, QVBoxLayout, QWidget,
+)
 
 from ui.connection_banner import ConnectionBanner
 
@@ -22,6 +24,21 @@ class ShellNavigationMixin:
         refresh = getattr(self.stack.currentWidget(), "refresh", None)
         if callable(refresh):
             refresh()
+
+    #: pages redrawn when a background read brings newer data
+    LIVE_PAGES = ("home", "calendar", "meetings", "messages", "employees", "sessions", "tasks", "todo", "knowledge")
+
+    def on_data_changed(self):
+        """Newer data is in memory: redraw the page in view and the badges (no waiting, see cloud/read_cache.py)."""
+        self._refresh_calendar_badge()
+        page = self.stack.currentWidget()
+        key = next((k for k, index in self._page_index.items() if index == self.stack.currentIndex()), None)
+        focused = QApplication.focusWidget()
+        typing = isinstance(focused, (QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QAbstractSpinBox)) \
+            and page.isAncestorOf(focused)
+        # a form being filled in is left alone; the chat only adds messages, so it never disturbs typing
+        if key in self.LIVE_PAGES and (key == "messages" or not typing):
+            page.refresh()
 
     #: pages that still work without the server (the session records into the outbox)
     WORKS_OFFLINE = ("session", "ai_helper", "settings")
@@ -53,6 +70,7 @@ class ShellNavigationMixin:
             page.shutdown()
 
     def _on_unread_messages(self, count):
+        """Show the unread count as a badge on the Messages item."""
         if "messages" in self._page_index:
             self.sidebar.set_badge("messages", count)
 

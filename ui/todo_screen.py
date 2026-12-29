@@ -32,6 +32,7 @@ class TodoScreen(QWidget):
     go_back = pyqtSignal()
 
     def __init__(self, user=None, db=None, parent=None):
+        """The To Do page: tasks assigned by a manager and the user's own tasks, with a box to add one."""
         super().__init__(parent)
         self.user = user or {"id": 2, "full_name": "Marwan Hatem"}
         self.db = db
@@ -56,6 +57,7 @@ class TodoScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the header, the scrolling list and the add bar."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -70,12 +72,14 @@ class TodoScreen(QWidget):
 
     @staticmethod
     def _divider():
+        """A thin horizontal line."""
         line = QFrame()
         line.setObjectName("Divider")
         line.setFixedHeight(1)
         return line
 
     def _build_header(self):
+        """Build the title bar with the open-task counter."""
         header = QFrame()
         header.setObjectName("Navbar")
         header.setFixedHeight(theme.NAVBAR_HEIGHT)
@@ -98,6 +102,7 @@ class TodoScreen(QWidget):
         return header
 
     def _build_scroll_area(self):
+        """Build the scrolling list of tasks."""
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
@@ -136,6 +141,7 @@ class TodoScreen(QWidget):
         return scroll
 
     def _build_bottom_bar(self):
+        """Build the box and button that add a task."""
         bar = QFrame()
         bar.setObjectName("Navbar")
         bar.setMinimumHeight(96)
@@ -199,6 +205,7 @@ class TodoScreen(QWidget):
     # ------------------------------------------------------------------ #
     @staticmethod
     def _clear_layout(layout):
+        """Remove every widget from a layout."""
         while layout.count():
             item = layout.takeAt(0)
             widget = item.widget()
@@ -212,6 +219,7 @@ class TodoScreen(QWidget):
                     child.deleteLater()
 
     def _task_row(self, task):
+        """Build one task row: check box, title, deadline, urgent mark and note."""
         row_frame = QFrame()
         row_frame.setObjectName("TaskRow")
         row_frame.setMinimumHeight(72)
@@ -279,6 +287,7 @@ class TodoScreen(QWidget):
         return row_frame
 
     def _empty_row(self, text="No tasks yet."):
+        """A muted row shown when there are no tasks."""
         label = QLabel(text)
         label.setObjectName("EmptyLabel")
         return label
@@ -308,6 +317,7 @@ class TodoScreen(QWidget):
         return holder
 
     def _update_count_pill(self):
+        """Show how many tasks are still open."""
         if not hasattr(self, "count_pill"):
             return
         open_tasks = [t for t in self.assigned_tasks + self.my_tasks
@@ -315,6 +325,7 @@ class TodoScreen(QWidget):
         self.count_pill.setText(f"{len(open_tasks)} open")
 
     def _render_tasks(self):
+        """Redraw the task list, assigned tasks first."""
         self._clear_layout(self.assigned_container)
         self._clear_layout(self.mine_container)
 
@@ -369,6 +380,7 @@ class TodoScreen(QWidget):
     #  Actions
     # ------------------------------------------------------------------ #
     def _toggle_task(self, task):
+        """Mark a task done or not done."""
         if self.db is not None:
             try:
                 self.db.toggle_task(task["id"])
@@ -383,6 +395,7 @@ class TodoScreen(QWidget):
         self._render_tasks()
 
     def _add_task(self):
+        """Add the written task for the user."""
         text = self.new_task_input.text().strip()
         if not text:
             return

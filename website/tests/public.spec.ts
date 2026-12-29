@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+/** The public pages that are checked. */
 const PAGES = ["", "/how-it-works", "/features", "/privacy", "/download", "/faq", "/signin", "/signup"];
 
 test("a path without a language goes to the visitor's language", async ({ browser }) => {

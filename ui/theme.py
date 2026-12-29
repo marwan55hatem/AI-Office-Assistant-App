@@ -1710,6 +1710,7 @@ def load_saved_theme():
 
 
 def _save_theme(name):
+    """Remember the chosen theme for the next start."""
     try:
         settings = QSettings(SETTINGS_ORGANISATION, SETTINGS_APPLICATION)
         settings.setValue(SETTINGS_THEME_KEY, name)

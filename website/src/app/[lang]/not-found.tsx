@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 
 import { getDictionary, hasLocale } from "@/lib/i18n";
 
+/** The page shown for an unknown address. */
 export default function NotFound() {
   const params = useParams<{ lang: string }>();
   const lang = params?.lang && hasLocale(params.lang) ? params.lang : "en";

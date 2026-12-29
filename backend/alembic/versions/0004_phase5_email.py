@@ -29,6 +29,7 @@ $$;
 
 
 def upgrade() -> None:
+    """Add the e-mail preferences of users and the e-mail log with its sending queue."""
     op.add_column('users', sa.Column('email_notifications', sa.Boolean(), server_default='true', nullable=False))
     op.add_column('users', sa.Column('language', sa.String(length=2), server_default='en', nullable=False))
     op.create_check_constraint('language_valid', 'users', "language IN ('en', 'ar')")
@@ -49,6 +50,7 @@ END $$;
 
 
 def downgrade() -> None:
+    """Remove the e-mail log and the preferences."""
     op.execute("DROP FUNCTION IF EXISTS email_due_companies(integer)")
     op.drop_index('ix_email_log_due', table_name='email_log')
     op.drop_column('email_log', 'next_attempt_at')

@@ -42,6 +42,7 @@ class ActivityChart(QWidget):
     """
 
     def __init__(self, parent=None):
+        """Start empty; the rows are given with set_rows."""
         super().__init__(parent)
         self.rows = []
         self.setMinimumHeight(CHART_ROW_HEIGHT)
@@ -54,9 +55,11 @@ class ActivityChart(QWidget):
         self.update()
 
     def _bar_width(self):
+        """Width of the bars: the free space beside the name and time columns, within limits."""
         return max(120, min(MAX_BAR_WIDTH, self.width() - NAME_COLUMN_WIDTH - TIME_COLUMN_WIDTH))
 
     def paintEvent(self, event):
+        """Paint the bars and their labels."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
         font = painter.font()
@@ -128,6 +131,7 @@ class ManagerHomeScreen(QWidget):
     go_to_employees = pyqtSignal()
 
     def __init__(self, user=None, db=None, parent=None):
+        """The manager's Home page: greeting, today's numbers, the activity chart, the live feed and alerts."""
         super().__init__(parent)
         self.user = user or {"id": 1, "full_name": "Admin Manager"}
         self.db = db
@@ -140,6 +144,7 @@ class ManagerHomeScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the page from its cards."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -165,6 +170,7 @@ class ManagerHomeScreen(QWidget):
         root.addWidget(scroll, 1)
 
     def _build_greeting(self):
+        """Build the greeting at the top."""
         column = QVBoxLayout()
         column.setSpacing(theme.SP_1)
 
@@ -178,6 +184,7 @@ class ManagerHomeScreen(QWidget):
         return column
 
     def _build_kpis(self):
+        """Build the row of summary tiles."""
         row = QGridLayout()
         row.setHorizontalSpacing(theme.SP_4)
         row.setVerticalSpacing(theme.SP_4)
@@ -194,6 +201,7 @@ class ManagerHomeScreen(QWidget):
         return row
 
     def _kpi_card(self, parent_layout, title, caption):
+        """Build one summary tile."""
         card = QFrame()
         card.setObjectName("Card")
         card.setMinimumHeight(150)
@@ -220,6 +228,7 @@ class ManagerHomeScreen(QWidget):
         return value
 
     def resizeEvent(self, event):
+        """Re-layout the tiles when the window width changes."""
         super().resizeEvent(event)
         self._reflow_kpis()
 
@@ -235,6 +244,7 @@ class ManagerHomeScreen(QWidget):
             self.kpi_grid.setColumnStretch(column, 1 if column < columns else 0)
 
     def _build_chart_card(self):
+        """Build the activity chart card."""
         card = QFrame()
         card.setObjectName("Card")
         theme.apply_card_shadow(card)
@@ -265,6 +275,7 @@ class ManagerHomeScreen(QWidget):
         return card
 
     def _build_bottom_row(self):
+        """Build the row with the feed and the alerts."""
         row = QHBoxLayout()
         row.setSpacing(theme.SP_5)
         row.addWidget(self._build_feed_card(), 1)
@@ -272,6 +283,7 @@ class ManagerHomeScreen(QWidget):
         return row
 
     def _build_feed_card(self):
+        """Build the card of recent team events."""
         card = QFrame()
         card.setObjectName("Card")
         theme.apply_card_shadow(card)
@@ -290,6 +302,7 @@ class ManagerHomeScreen(QWidget):
         return card
 
     def _build_alerts_card(self):
+        """Build the card of things that need attention."""
         card = QFrame()
         card.setObjectName("Card")
         theme.apply_card_shadow(card)
@@ -333,6 +346,7 @@ class ManagerHomeScreen(QWidget):
         self._update_alerts(pending, absent, distracted)
 
     def _greeting(self):
+        """Good morning, afternoon or evening, with the manager's first name."""
         hour = datetime.now().hour
         if 5 <= hour <= 11:
             part = "Good morning"
@@ -344,12 +358,14 @@ class ManagerHomeScreen(QWidget):
         return f"{part}, {first_name}"
 
     def _update_kpis(self, totals, pending):
+        """Show the team size, running sessions and today's focus and distraction time."""
         self.kpi_team.setText(str(len(self.employees)))
         self.kpi_active.setText(str(self.db.get_active_session_count_today()))
         self.kpi_focus.setText(_fmt_hms(totals["focus_seconds"]))
         self.kpi_distracted.setText(_fmt_hms(totals["distraction_seconds"]))
 
     def _update_feed(self, events):
+        """Fill the feed with the newest team events."""
         clear_layout(self.feed_container)
         if not events:
             empty = QLabel("No activity yet.")
@@ -387,6 +403,7 @@ class ManagerHomeScreen(QWidget):
             self.feed_container.addWidget(row_widget)
 
     def _update_alerts(self, pending, absent, distracted):
+        """Show pending approvals, absent employees and employees with long distraction."""
         clear_layout(self.alerts_container)
 
         if pending:

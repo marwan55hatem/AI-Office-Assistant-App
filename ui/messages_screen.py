@@ -27,18 +27,21 @@ logger = logging.getLogger(__name__)
 
 MAX_CHARS = 4000
 POLL_MS = 5000
+WARM_CHATS = 12                # conversations read ahead, so opening one does not wait
 TYPING_SEND_MS = 3000
 TYPING_SHOW_MS = 4000
 ONLINE_ONLY = "Messages need the online server. Sign in with your company account to use them."
 
 
 def clock(iso: str) -> str:
+    """Time of a message: just HH:MM for today, otherwise the weekday and date too."""
     moment = datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone()
     today = datetime.now().astimezone().date()
     return f"{moment:%H:%M}" if moment.date() == today else f"{moment:%a} {moment.day} {moment:%b}, {moment:%H:%M}"
 
 
 def state_text(message: dict) -> str:
+    """Delivery state shown under my own messages: Sent, Delivered or Read."""
     if message.get("read_at"):
         return "Read"
     if message.get("delivered_at"):
@@ -52,6 +55,7 @@ class Composer(QPlainTextEdit):
     submitted = pyqtSignal()
 
     def keyPressEvent(self, event):
+        """Enter sends the message; Shift+Enter adds a new line."""
         if event.key() in (Qt.Key_Return, Qt.Key_Enter) and not event.modifiers() & Qt.ShiftModifier:
             self.submitted.emit()
             return
@@ -62,6 +66,9 @@ class Bubble(QFrame):
     """One message: text, time and (for your own) its state."""
 
     def __init__(self, message: dict, mine: bool, sender_name: str, parent=None):
+        """One message as a rounded bubble; ``mine`` decides the side and colour, and other people's bubbles show the
+        sender's name.
+        """
         super().__init__(parent)
         self.message = message
         self.mine = mine
@@ -88,10 +95,12 @@ class Bubble(QFrame):
         self.refresh_meta()
 
     def update_message(self, **changes):
+        """Apply new values (for example a read time) to the message and redraw the small line under it."""
         self.message.update(changes)
         self.refresh_meta()
 
     def refresh_meta(self):
+        """Redraw the line under the text: the time, plus the delivery state for my own messages."""
         when = clock(self.message["created_at"])
         self.meta.setText(f"{when} · {state_text(self.message)}" if self.mine else when)
 
@@ -102,6 +111,7 @@ class ChatView(QWidget):
     sent = pyqtSignal()
 
     def __init__(self, page, parent=None):
+        """One open conversation: the scrolling list of bubbles, the typing hint and the box to write in."""
         super().__init__(parent)
         self.page = page
         self.employee_id = None
@@ -173,10 +183,12 @@ class ChatView(QWidget):
 
     # ------------------------------------------------------------------ state
     def set_enabled(self, enabled):
+        """Enable or disable writing (the chat is disabled while the app is offline)."""
         for widget in (self.input, self.send_button):
             widget.setEnabled(enabled)
 
     def open(self, employee_id, title, subtitle="", can_write=True):
+        """Show the conversation with this person, load the latest messages and scroll to the end."""
         self.employee_id = employee_id
         self.title.setText(title)
         self.subtitle.setText(subtitle)
@@ -197,19 +209,23 @@ class ChatView(QWidget):
         self.mark_read()
 
     def last_id(self):
+        """Id of the newest message on screen, or None when the chat is empty."""
         return max(self.bubbles) if self.bubbles else None
 
     def _sync(self):
+        """Show the 'load earlier' button and the empty hint only when they apply."""
         self.earlier_button.setVisible(self.has_more)
         self.empty.setVisible(not self.bubbles)
 
     # ------------------------------------------------------------------ messages
     def _bubble(self, message):
+        """Build the bubble for a message, learning the sender's name for later messages."""
         mine = str(message["sender_id"]) == self.page.user_id
         self.page.remember_name(message)
         return Bubble(message, mine, message.get("sender_name") or self.page.name_of(message["sender_id"]))
 
     def _row(self, bubble):
+        """Put a bubble in a row aligned right for my messages and left for the others."""
         row = QHBoxLayout()
         if bubble.mine:
             row.addStretch(1)
@@ -220,6 +236,7 @@ class ChatView(QWidget):
         return row
 
     def _append(self, message):
+        """Add a message at the bottom; if it is already shown it is updated instead. Returns True when it is new."""
         if message["id"] in self.bubbles:
             self.bubbles[message["id"]].update_message(**message)
             return False
@@ -242,6 +259,7 @@ class ChatView(QWidget):
         return added
 
     def load_earlier(self):
+        """Load the page of messages before the oldest one shown and insert them above it."""
         first = min(self.bubbles) if self.bubbles else None
         page = self.page.db.get_chat_messages(self.employee_id, before_id=first)
         if page is None:
@@ -264,6 +282,7 @@ class ChatView(QWidget):
             self.add_live(message)
 
     def apply_state(self, message_ids, **changes):
+        """Update the delivery state (delivered or read) of several messages at once."""
         for message_id in message_ids:
             bubble = self.bubbles.get(message_id)
             if bubble is not None:
@@ -274,25 +293,30 @@ class ChatView(QWidget):
         if self.employee_id is None or not self.page.isVisible():
             return
         theirs = [i for i, b in self.bubbles.items() if not b.mine and not b.message.get("read_at")]
-        if theirs and self.page.db.mark_chat_read(self.employee_id, max(theirs)):
+        mark = getattr(self.page.db, "mark_chat_read_soon", None) or self.page.db.mark_chat_read
+        if theirs and mark(self.employee_id, max(theirs)):
             for message_id in theirs:
                 self.bubbles[message_id].message["read_at"] = datetime.now().astimezone().isoformat()
             self.page.unread_changed_soon()
 
     def show_typing(self, user_id):
+        """Show '<name> is typing…' for a few seconds."""
         self.typing_label.setText(f"{self.page.name_of(user_id) or 'Someone'} is typing…")
         self._typing_clear.start(TYPING_SHOW_MS)
 
     def scroll_to_end(self):
         # a bound method of this widget: Qt drops the call if the widget is gone by then
+        """Scroll to the newest message once the layout has been updated."""
         QTimer.singleShot(0, self._to_end)
 
     def _to_end(self):
+        """Move the scroll bar to the bottom."""
         bar = self.scroll.verticalScrollBar()
         bar.setValue(bar.maximum())
 
     # ------------------------------------------------------------------ writing
     def _on_text_changed(self):
+        """Warn when the text is longer than the server accepts and tell the other side that I am typing."""
         length = len(self.input.toPlainText())
         if length > MAX_CHARS:
             self._error(f"{length} / {MAX_CHARS} characters — too long to send.")
@@ -304,6 +328,9 @@ class ChatView(QWidget):
             self.page.send_typing(self.employee_id)
 
     def send(self):
+        """Send the written text; it is added to the chat once the server accepted it, and stays in the box if
+        sending failed.
+        """
         text = self.input.toPlainText().strip()
         if not text or self.employee_id is None:
             return
@@ -320,6 +347,7 @@ class ChatView(QWidget):
         self.sent.emit()
 
     def _error(self, text):
+        """Show a message under the box."""
         self.status.setText(text)
         self.status.setVisible(True)
 
@@ -331,6 +359,9 @@ class MessagesScreen(QWidget):
     unread_changed = pyqtSignal(int)
 
     def __init__(self, user=None, db=None, parent=None, start_socket=True):
+        """The Messages page. A manager sees a list of employees and one conversation; an employee sees the single chat
+        with their managers.
+        """
         super().__init__(parent)
         self.user = user or {"id": None, "full_name": "", "role": "employee"}
         self.db = db
@@ -356,6 +387,7 @@ class MessagesScreen(QWidget):
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
+        """Build the heading, the connection note, the conversation list (managers only) and the chat view."""
         root = QVBoxLayout(self)
         root.setContentsMargins(theme.SP_6, theme.SP_6, theme.SP_6, theme.SP_6)
         root.setSpacing(theme.SP_3)
@@ -397,17 +429,21 @@ class MessagesScreen(QWidget):
         root.addWidget(card, 1)
 
     def _online(self):
+        """True when the app runs against the online service; the chat does not exist in local mode."""
         return self.db is not None and getattr(self.db, "api", None) is not None
 
     def name_of(self, user_id):
+        """The display name of a user the chat has already seen, or an empty text."""
         return self._names.get(str(user_id), "")
 
     def remember_name(self, message):
+        """Remember the sender's name from a message so bubbles and the typing hint can use it."""
         if message.get("sender_name"):
             self._names[str(message["sender_id"])] = message["sender_name"]
 
     # ------------------------------------------------------------------ data
     def refresh(self):
+        """Reload the conversation list (managers) or the chat (employees) when the page is shown."""
         if not self._online():
             self.notice.setText(ONLINE_ONLY)
             self.notice.setVisible(True)
@@ -426,7 +462,11 @@ class MessagesScreen(QWidget):
         self.refresh_unread()
 
     def _fill_conversations(self, keep=None):
+        """Fill the manager's list of employees with the last message and the unread count; keeps the selection."""
         self.conversations = self.db.get_chat_conversations()
+        warm_chats = getattr(self.db, "warm_chats", None)
+        if callable(warm_chats):
+            warm_chats([conv["employee_id"] for conv in self.conversations[:WARM_CHATS]])
         self.conversation_list.blockSignals(True)
         self.conversation_list.clear()
         selected = 0
@@ -451,6 +491,7 @@ class MessagesScreen(QWidget):
 
     @staticmethod
     def _conversation_text(conv):
+        """Two-line text of a list entry: the name with the unread count, and a preview of the last message."""
         unread = f"   ({conv['unread']} new)" if conv["unread"] else ""
         last = conv.get("last_message")
         preview = (last["body"].replace("\n", " ")[:42] + ("…" if len(last["body"]) > 42 else "")) if last else \
@@ -459,6 +500,7 @@ class MessagesScreen(QWidget):
         return f"{conv['employee_name']}{unread}{status}\n{preview}"
 
     def _on_conversation_selected(self, row):
+        """Open the conversation of the chosen employee."""
         if row < 0 or row >= len(self.conversations):
             return
         conv = self.conversations[row]
@@ -469,14 +511,17 @@ class MessagesScreen(QWidget):
         self.conversation_list.item(row).setText(self._conversation_text(conv))
 
     def refresh_unread(self):
+        """Ask the server for the unread count and tell the window so the sidebar badge updates."""
         if self._online():
             self.unread_changed.emit(self.db.count_unread_chat())
 
     def unread_changed_soon(self):
+        """Ask for the unread count in a moment, so several events cause one request."""
         self._unread_timer.start()
 
     # ------------------------------------------------------------------ live events
     def on_event(self, event):
+        """Handle a live event from the socket: a new message, a read receipt, a delivery or a typing hint."""
         kind = event.get("type")
         if kind == "message":
             message = event["message"]
@@ -494,6 +539,9 @@ class MessagesScreen(QWidget):
                 self.chat.show_typing(event.get("user_id"))
 
     def _bump_conversation(self, message):
+        """Update the manager's list entry for a new message (last message, unread count); reload the list if it
+        was not listed yet.
+        """
         for row, conv in enumerate(self.conversations):
             if str(conv["employee_id"]) == str(message["employee_id"]):
                 if str(message["sender_id"]) != self.user_id:
@@ -504,10 +552,12 @@ class MessagesScreen(QWidget):
         self._fill_conversations(keep=self.chat.employee_id)       # a conversation that was not listed yet
 
     def send_typing(self, employee_id):
+        """Tell the other side that I am typing."""
         if self.socket is not None:
             self.socket.typing(employee_id)
 
     def _on_sent(self):
+        """After sending, update the list entry's last message (managers)."""
         if self.is_manager:
             for row, conv in enumerate(self.conversations):
                 if str(conv["employee_id"]) == str(self.chat.employee_id):
@@ -515,12 +565,16 @@ class MessagesScreen(QWidget):
                     self.conversation_list.item(row).setText(self._conversation_text(conv))
 
     def _on_connection(self, connected):
+        """Show whether the live channel is up; after a reconnect, fetch the messages that arrived while it was down.
+
+        """
         self.live_label.setText("● Live" if connected else "○ Reconnecting… (checking for new messages every few seconds)")
         self._update_polling()
         if connected:
             self.chat.catch_up()                                 # anything missed while disconnected
 
     def _update_polling(self):
+        """Poll every few seconds only while the page is visible, online and the live channel is down."""
         live = self.socket is not None and self.socket.connected
         if self._online() and not live and self.isVisible():
             self.poll_timer.start()
@@ -528,6 +582,7 @@ class MessagesScreen(QWidget):
             self.poll_timer.stop()
 
     def _poll(self):
+        """Fallback when the live channel is down: reload the list or the chat and the unread count."""
         if not self.isVisible():
             self.poll_timer.stop()
             return
@@ -538,6 +593,7 @@ class MessagesScreen(QWidget):
         self.refresh_unread()
 
     def showEvent(self, event):
+        """Start polling again (if needed) when the page becomes visible."""
         super().showEvent(event)
         self._update_polling()
 

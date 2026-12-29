@@ -17,6 +17,7 @@ router = APIRouter(prefix="/email-log", tags=["email"])
 
 
 class EmailLogOut(BaseModel):
+    """A row of the e-mail log (no address and no content)."""
     model_config = ConfigDict(from_attributes=True)
     id: int
     user_id: uuid.UUID | None
@@ -33,6 +34,7 @@ class EmailLogOut(BaseModel):
 @router.get("", response_model=list[EmailLogOut])
 def email_log(principal: CurrentManager, status: Literal["queued", "sent", "failed", "skipped"] | None = None,
               user_id: uuid.UUID | None = None, limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0)):
+    """Manager: the e-mail log, optionally filtered by status."""
     conditions = []
     if status:
         conditions.append(EmailLog.status == status)

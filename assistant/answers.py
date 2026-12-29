@@ -70,11 +70,13 @@ INTENT_TOPICS = {
 
 
 def _first_name(user):
+    """First word of the user's full name for a friendly greeting; 'there' when no name is known."""
     parts = str(user.get("full_name") or "").split()
     return parts[0] if parts else "there"
 
 
 def _shorten(text, limit=90):
+    """Collapse white space and cut the text to limit characters with an ellipsis."""
     text = " ".join(str(text).split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
@@ -86,6 +88,7 @@ def _rate(focus, distraction, away):
 
 
 def _more(count):
+    """The closing '... and N more.' line for a list that was cut, or nothing when it was not."""
     return ["... and %d more." % count] if count > 0 else []
 
 
@@ -140,6 +143,7 @@ class AssistantEngine:
     caller keeps between messages (it lets a follow-up like "and Sara?" work)."""
 
     def __init__(self, db, user_id, classifier=None, now=None):
+        """Answer questions for one user from the database; now can be fixed so tests are repeatable."""
         self.db = db
         self.user_id = user_id
         self._classifier = classifier
@@ -205,6 +209,9 @@ class AssistantEngine:
         return self._reply(text_out, intent, confidence, state)
 
     def _reply(self, text, intent, confidence, state, task=None, person=None):
+        """Package an answer with its intent and confidence, and remember the task or person it was about for
+        follow-up questions.
+        """
         if task is not None:
             state["last_task_id"] = task["id"]
         if person is not None:
@@ -215,13 +222,16 @@ class AssistantEngine:
     #  Data helpers
     # ------------------------------------------------------------------ #
     def _open_tasks(self):
+        """The user's tasks that are not done yet (given by a manager or added by themself)."""
         tasks = (self.db.get_assigned_tasks(self.user_id) + self.db.get_self_tasks(self.user_id))
         return [t for t in tasks if not t.get("is_done")]
 
     def _employees(self):
+        """Employees whose accounts are approved."""
         return [e for e in self.db.get_all_employees() if e.get("status", "approved") == "approved"]
 
     def _task_line(self, number, task):
+        """One numbered task line for a list, marked URGENT and followed by its deadline when it has one."""
         parts = ["%d. \"%s\"" % (number, task["title"])]
         if task.get("priority") == "urgent":
             parts.append("[URGENT]")
@@ -245,16 +255,20 @@ class AssistantEngine:
     #  Everyone: small talk
     # ------------------------------------------------------------------ #
     def _h_greeting(self, text, user, state, tasks, people):
+        """Answer a greeting and say what can be asked."""
         extra = ", your calendar" + (" or your team's performance" if user.get("role") == "manager" else "")
         return "Hi %s! Ask me about your tasks, deadlines%s." % (_first_name(user), extra)
 
     def _h_thanks(self, text, user, state, tasks, people):
+        """Answer a thank-you."""
         return "You're welcome! Ask me anything else about your work."
 
     def _h_goodbye(self, text, user, state, tasks, people):
+        """Answer a goodbye."""
         return "Goodbye %s! Come back any time." % _first_name(user)
 
     def _h_capabilities(self, text, user, state, tasks, people):
+        """Explain what the assistant can do, with example questions (managers see the team questions too)."""
         lines = ["I'm the local assistant of this app: I answer from your own data, nothing leaves this computer.",
                  "You can ask me, for example:"]
         keys = ["list_tasks", "task_howto", "task_deadlines", "task_next", "calendar_today", "my_stats"]
@@ -281,6 +295,7 @@ class AssistantEngine:
     #  Everyone: tasks
     # ------------------------------------------------------------------ #
     def _h_list_tasks(self, text, user, state, tasks, people):
+        """List the open tasks, up to the display limit."""
         if not tasks:
             return "You have no open tasks. Nothing is waiting for you right now."
         lines = ["You have %d open task%s:" % (len(tasks), "" if len(tasks) == 1 else "s")]
@@ -290,6 +305,7 @@ class AssistantEngine:
         return "\n".join(lines)
 
     def _h_task_deadlines(self, text, user, state, tasks, people):
+        """Group open tasks into overdue, due soon, due this week and without a date."""
         now = self.now()
         overdue, soon, week, undated = [], [], [], 0
         for task in tasks:
@@ -308,6 +324,7 @@ class AssistantEngine:
             return "Nothing is overdue or due in the next 7 days."
 
         def block(title, items):
+            """One titled group of the deadline answer, soonest first and cut to the display limit."""
             if not items:
                 return []
             out = [title]
@@ -320,11 +337,13 @@ class AssistantEngine:
         return "\n".join(lines).strip()
 
     def _h_task_next(self, text, user, state, tasks, people):
+        """Recommend the task to start with: overdue first, then urgent, then the earliest deadline."""
         if not tasks:
             return "You have no open tasks, so there is nothing to start with."
         now = self.now()
 
         def key(task):
+            """Sort key for 'what first': overdue, then urgent, then deadline, then id."""
             due = deadline_due_datetime(task.get("deadline_date"), task.get("deadline_time"))
             return (0 if due and due < now else 1,
                     0 if task.get("priority") == "urgent" else 1,
@@ -348,9 +367,11 @@ class AssistantEngine:
         return "\n".join(lines)
 
     def _howto_text(self, task):
+        """A step-by-step plan for a task, built by the plan builder."""
         return build_plan(task, self.now())
 
     def _h_task_howto(self, text, user, state, tasks, people):
+        """Plan how to do a task named in the question, or the one talked about just before ('it', 'this')."""
         if not tasks:
             return "You have no open tasks, so there is nothing to plan right now."
         task = match_task(text, tasks)
@@ -370,12 +391,14 @@ class AssistantEngine:
     # ------------------------------------------------------------------ #
     @staticmethod
     def _event_line(event):
+        """One calendar line: the time range (or 'All day') and the title."""
         from_to = event["start_time"] or "All day"
         if event["start_time"] and event.get("end_time"):
             from_to += " – " + event["end_time"]
         return "%s  %s" % (from_to, event["title"])
 
     def _h_calendar_today(self, text, user, state, tasks, people):
+        """List today's calendar events."""
         events = self.db.get_today_events(self.user_id)
         if not events:
             return "You have no events today."
@@ -387,6 +410,7 @@ class AssistantEngine:
         return "\n".join(lines)
 
     def _h_calendar_upcoming(self, text, user, state, tasks, people):
+        """List the calendar events of the next 7 days."""
         today = self.now().date()
         events = self.db.get_calendar_events_for_user(
             self.user_id, from_date=today.strftime("%Y-%m-%d"),
@@ -404,6 +428,7 @@ class AssistantEngine:
     #  Everyone: own numbers
     # ------------------------------------------------------------------ #
     def _h_my_stats(self, text, user, state, tasks, people):
+        """The user's own focus numbers for today, this week or both, depending on the question."""
         tags = concept_tags(normalize(text))
         want_week, want_today = "WEEK" in tags, "TODAY" in tags
         lines = []
@@ -435,6 +460,7 @@ class AssistantEngine:
     #  Managers only (the gate is in ask())
     # ------------------------------------------------------------------ #
     def _h_team_status(self, text, user, state, tasks, people):
+        """Manager: how the team is doing today (working, distracted, absent) with the team totals."""
         status = self.db.get_employee_status_today()
         if not status:
             return "There are no employees yet."
@@ -459,6 +485,7 @@ class AssistantEngine:
         return "\n".join(lines)
 
     def _h_active_now(self, text, user, state, tasks, people):
+        """Manager: who has a running session right now."""
         active = self.db.get_active_employees_today()
         if not active:
             return "Nobody has a running session right now."
@@ -480,6 +507,7 @@ class AssistantEngine:
         return counted, minimum
 
     def _h_best_performer(self, text, user, state, tasks, people):
+        """Manager: the employee with the best focus today or in the last 7 days."""
         week = "TODAY" not in concept_tags(normalize(text))
         ranking, minimum = self._ranking(week)
         label = "the last 7 days" if week else "today"
@@ -493,6 +521,7 @@ class AssistantEngine:
         return "\n".join(lines)
 
     def _h_check_in(self, text, user, state, tasks, people):
+        """Manager: who needs attention (long distraction or absent) and what to check on."""
         lines = []
         high = self.db.get_high_distraction_employees(HIGH_DISTRACTION_SECONDS)
         if high:
@@ -516,6 +545,7 @@ class AssistantEngine:
         return "\n".join(lines) if lines else "Nobody stands out today: no heavy distraction and nobody missing for days."
 
     def _h_absent(self, text, user, state, tasks, people):
+        """Manager: who has not worked today and who was absent for days."""
         today = [r["full_name"] for r in self.db.get_employee_status_today() if r["status"] == "absent"]
         long = [a["full_name"] for a in self.db.get_absent_employees(days=3)]
         if not today and not long:
@@ -528,6 +558,7 @@ class AssistantEngine:
         return "\n".join(lines)
 
     def _h_weekly_summary(self, text, user, state, tasks, people):
+        """Manager: the team's last 7 days, one line per employee."""
         report = self.db.get_weekly_report_all()
         if not report:
             return "There are no employees yet."
@@ -550,6 +581,7 @@ class AssistantEngine:
         return "\n".join(lines)
 
     def _employee_text(self, person, user):
+        """Summary of one employee: today's status, the week, open and overdue tasks."""
         today = next((r for r in self.db.get_employee_status_today() if r["id"] == person["id"]), None)
         week = next((r for r in self.db.get_weekly_report_all() if r["id"] == person["id"]), None)
         open_tasks = [t for t in self.db.get_tasks(person["id"]) if not t["is_done"]]
@@ -572,6 +604,9 @@ class AssistantEngine:
         return "\n".join(lines)
 
     def _h_employee_status(self, text, user, state, tasks, people):
+        """Manager: answer about a named employee; a follow-up like 'and today?' refers to the same person, an
+        unknown name does not.
+        """
         found = match_people(text, people)
         # "and today?", "what about this week" -- the same person as before; but an
         # unknown name ("how is john doing") must not be silently taken for them.
@@ -589,6 +624,9 @@ class AssistantEngine:
     #  Fallback
     # ------------------------------------------------------------------ #
     def _unknown(self, masked, user, is_manager, confidence):
+        """Reply when the question was not understood: say so and suggest the closest questions that the user is
+        allowed to ask.
+        """
         probs = self.classifier.probabilities(masked)
         allowed = [i for i in EXAMPLES if is_manager or i not in MANAGER_INTENTS]
         ranked = sorted(allowed, key=lambda i: -probs.get(i, 0.0))

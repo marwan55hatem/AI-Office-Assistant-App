@@ -14,14 +14,14 @@ through small methods (``_ask_reason``, ``_ask_times``, ``_confirm``) so tests c
 import logging
 from datetime import datetime, timedelta
 
-from PyQt5.QtCore import QDateTime, Qt, pyqtSignal
+from PyQt5.QtCore import QDate, QDateTime, Qt, pyqtSignal
 from PyQt5.QtWidgets import (
-    QButtonGroup, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QInputDialog, QLabel,
+    QButtonGroup, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QInputDialog, QLabel,
     QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from ui import theme
-from ui.widgets import clear_layout, make_card
+from ui.widgets import TimeField, clear_layout, make_card
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ STATUS_TEXT = {"pending": "Waiting for the manager", "rescheduled": "New times p
 STATUS_PILL = {"pending": "PillDistracted", "rescheduled": "PillAccent", "accepted": "PillPresent",
                "declined": "PillUrgent", "cancelled": "PillMuted"}
 ONLINE_ONLY = "Meeting requests need the online server. Sign in with your company account to use them."
-DISPLAY_FORMAT = "ddd d MMM yyyy  HH:mm"
+DATE_FORMAT = "ddd d MMM yyyy"
 
 
 def show_time(iso: str) -> str:
@@ -47,23 +47,40 @@ def next_slot(days=1, hour=10) -> QDateTime:
     return QDateTime(day.replace(hour=hour, minute=0, second=0, microsecond=0))
 
 
-def to_aware(edit: QDateTimeEdit) -> datetime:
+class DateTimeField(QWidget):
+    """A day (calendar popup, today or later) next to a time of day."""
+
+    def __init__(self, value: QDateTime, parent=None):
+        """A date box (not before today) next to a time box, so a meeting time can be typed or picked."""
+        super().__init__(parent)
+        self.date_edit = QDateEdit(value.date())
+        self.date_edit.setCalendarPopup(True)
+        self.date_edit.setDisplayFormat(DATE_FORMAT)
+        self.date_edit.setMinimumDate(QDate.currentDate())
+        self.date_edit.setMinimumWidth(190)
+        self.time_edit = TimeField(value.time())
+        self.time_edit.setMinimumWidth(120)
+        line = QHBoxLayout(self)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(theme.SP_2)
+        line.addWidget(self.date_edit)
+        line.addWidget(self.time_edit)
+
+    def dateTime(self) -> QDateTime:
+        """The chosen date and time together."""
+        return QDateTime(self.date_edit.date(), self.time_edit.time())
+
+
+def to_aware(edit: DateTimeField) -> datetime:
+    """Turn the chosen date and time into a datetime in the PC's time zone, ready to send to the server."""
     return edit.dateTime().toPyDateTime().astimezone()
-
-
-def _time_edit(value: QDateTime) -> QDateTimeEdit:
-    edit = QDateTimeEdit(value)
-    edit.setCalendarPopup(True)
-    edit.setDisplayFormat(DISPLAY_FORMAT)
-    edit.setMinimumDateTime(QDateTime.currentDateTime())
-    edit.setMinimumWidth(220)
-    return edit
 
 
 class TimesEditor(QWidget):
     """1-3 date-time pickers with "add another" and remove buttons."""
 
     def __init__(self, parent=None):
+        """The list of proposed times in the request form: up to three rows, each with a Remove button."""
         super().__init__(parent)
         self.edits = []
         self._rows = QVBoxLayout()
@@ -79,14 +96,16 @@ class TimesEditor(QWidget):
         self.reset()
 
     def reset(self):
+        """Back to a single row (after a request was sent)."""
         clear_layout(self._rows)
         self.edits = []
         self.add_time(next_slot(1))
 
     def add_time(self, value=None):
+        """Add a row (at most three); without a value it starts a day later than the previous default, at 10:00."""
         if len(self.edits) >= MAX_TIMES:
             return
-        edit = _time_edit(value or next_slot(len(self.edits) + 1))
+        edit = DateTimeField(value or next_slot(len(self.edits) + 1))
         row = QWidget()
         line = QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
@@ -102,6 +121,7 @@ class TimesEditor(QWidget):
         self._sync()
 
     def _remove(self, row, edit):
+        """Remove one row; the last remaining row cannot be removed."""
         if len(self.edits) <= 1:
             return
         self.edits.remove(edit)
@@ -110,6 +130,7 @@ class TimesEditor(QWidget):
         self._sync()
 
     def _sync(self):
+        """Disable Add at the maximum number of rows and hide Remove while only one row is left."""
         self.add_button.setEnabled(len(self.edits) < MAX_TIMES)
         for index in range(self._rows.count()):
             remove = self._rows.itemAt(index).widget().findChildren(QPushButton)
@@ -117,6 +138,7 @@ class TimesEditor(QWidget):
                 button.setVisible(len(self.edits) > 1)
 
     def times(self) -> list:
+        """The chosen times as timezone-aware datetimes."""
         return [to_aware(edit) for edit in self.edits]
 
 
@@ -124,6 +146,7 @@ class TimesDialog(QDialog):
     """The manager proposes other times (with an optional note)."""
 
     def __init__(self, parent=None):
+        """A small dialog where the manager picks other times to propose."""
         super().__init__(parent)
         self.setWindowTitle("Propose other times")
         self.editor = TimesEditor()
@@ -145,6 +168,9 @@ class RequestCard(QFrame):
     """One request: what was asked, its state, and the actions allowed now."""
 
     def __init__(self, row: dict, manager_view: bool, parent=None):
+        """One meeting request as a card: topic, who asked, status, the proposed times (the manager or employee picks
+        one) and the action buttons.
+        """
         super().__init__(parent)
         self.row = row
         self.setObjectName("TaskRow")
@@ -201,6 +227,7 @@ class RequestCard(QFrame):
         column.addLayout(self.actions)
 
     def add_action(self, key, text, style="GhostButton"):
+        """Add a button to the card and return it so the screen can connect it."""
         button = QPushButton(text)
         button.setObjectName(style)
         button.setCursor(Qt.PointingHandCursor)
@@ -209,11 +236,13 @@ class RequestCard(QFrame):
         return button
 
     def chosen_time(self):
+        """The proposed time the viewer selected with the radio buttons, or None."""
         button = self.time_group.checkedButton()
         return button.property("iso") if button is not None else None
 
     @staticmethod
     def _text(text, rich=False):
+        """A word-wrapped label for the card."""
         label = QLabel(text)
         label.setObjectName("BodyLabel")
         label.setWordWrap(True)
@@ -222,12 +251,14 @@ class RequestCard(QFrame):
 
     @staticmethod
     def _muted(text):
+        """A small grey label for hints such as 'Waiting for the manager.'"""
         label = QLabel(text)
         label.setObjectName("MutedLabel")
         return label
 
 
 def _escape(text):
+    """Escape text that is shown in a rich-text label, so a topic can never inject markup."""
     return (str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
 
 
@@ -238,6 +269,9 @@ class MeetingsScreen(QWidget):
     changed = pyqtSignal()
 
     def __init__(self, user=None, db=None, parent=None):
+        """The Meetings page: employees ask for a meeting and follow the answer; managers accept, decline or propose
+        other times.
+        """
         super().__init__(parent)
         self.user = user or {"id": None, "full_name": "", "role": "employee"}
         self.db = db
@@ -249,6 +283,7 @@ class MeetingsScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the page: the request form (employees) and the list of requests with a status filter."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
@@ -304,6 +339,7 @@ class MeetingsScreen(QWidget):
         body.addStretch(1)
 
     def _build_request_card(self):
+        """Build the 'Request a meeting' form: topic, note, proposed times and length."""
         card, layout = make_card("Request a meeting", "Propose up to three times; your manager picks one or "
                                                       "suggests another.")
         layout.addWidget(self._caption("Topic"))
@@ -341,6 +377,7 @@ class MeetingsScreen(QWidget):
 
     @staticmethod
     def _caption(text):
+        """A small caption label for a form field."""
         label = QLabel(text)
         label.setObjectName("FieldLabel")
         return label
@@ -349,9 +386,11 @@ class MeetingsScreen(QWidget):
     #  Data
     # ------------------------------------------------------------------ #
     def _online(self):
+        """True when the app runs against the online service; meetings do not exist in local mode."""
         return self.db is not None and getattr(self.db, "api", None) is not None
 
     def refresh(self):
+        """Reload the requests for the chosen status and rebuild the cards."""
         clear_layout(self.list_layout)
         self.cards = []
         if not self._online():
@@ -374,10 +413,12 @@ class MeetingsScreen(QWidget):
         self.empty_label.setVisible(not rows)
 
     def _notice(self, text):
+        """Show an error text above the list."""
         self.notice.setText(text)
         self.notice.setVisible(bool(text))
 
     def _wire(self, card: RequestCard):
+        """Add the buttons a card needs for its status and for the viewer (manager or employee)."""
         row, status = card.row, card.row["status"]
         if self.is_manager:
             if status == "pending":
@@ -405,6 +446,7 @@ class MeetingsScreen(QWidget):
     #  Dialogs (replaced in tests)
     # ------------------------------------------------------------------ #
     def _ask_reason(self, title, prompt, required=True):
+        """Ask for a reason in a dialog (tests replace this method)."""
         text, ok = QInputDialog.getMultiLineText(self, title, prompt)
         text = text.strip()
         if not ok or (required and not text):
@@ -412,18 +454,23 @@ class MeetingsScreen(QWidget):
         return text
 
     def _ask_times(self):
+        """Ask the manager for other times in a dialog (tests replace this method)."""
         dialog = TimesDialog(self)
         if dialog.exec_() != QDialog.Accepted:
             return None
         return dialog.editor.times(), dialog.note.text().strip()
 
     def _confirm(self, title, text):
+        """Ask a yes/no question in a dialog (tests replace this method)."""
         return QMessageBox.question(self, title, text, QMessageBox.Yes | QMessageBox.No) == QMessageBox.Yes
 
     # ------------------------------------------------------------------ #
     #  Actions
     # ------------------------------------------------------------------ #
     def _done(self, ok, result, success_text):
+        """Common ending of an action: show the error, or reload the list, tell the window and flash a success text.
+
+        """
         if not ok:
             self._notice(str(result))
             return False
@@ -433,6 +480,7 @@ class MeetingsScreen(QWidget):
         return True
 
     def _flash(self, text):
+        """Show a green success text above the list."""
         self.notice.setObjectName("SuccessLabel")
         theme.repolish(self.notice)
         self.notice.setText(text)
@@ -440,6 +488,7 @@ class MeetingsScreen(QWidget):
         self.notice.setObjectName("ErrorLabel")
 
     def _on_send(self):
+        """Check the form, send the request and clear the form on success."""
         topic = self.topic_input.text().strip()
         if not topic:
             self._form_status("Please enter a topic.", False)
@@ -459,12 +508,14 @@ class MeetingsScreen(QWidget):
         self.changed.emit()
 
     def _form_status(self, text, ok):
+        """Show a success or error line under the form."""
         self.form_status.setObjectName("SuccessLabel" if ok else "ErrorLabel")
         theme.repolish(self.form_status)
         self.form_status.setText(text)
         self.form_status.setVisible(True)
 
     def _accept(self, card):
+        """Accept the selected time of a request."""
         time = card.chosen_time()
         if time is None:
             self._notice("Pick one of the proposed times first.")
@@ -473,6 +524,7 @@ class MeetingsScreen(QWidget):
         self._done(ok, result, f"Booked for {show_time(time)}. It is in both calendars.")
 
     def _decline(self, card):
+        """Decline a request after asking for a reason."""
         reason = self._ask_reason("Decline the request", "Tell the employee why (required):")
         if reason is None:
             return
@@ -480,6 +532,7 @@ class MeetingsScreen(QWidget):
         self._done(ok, result, "Declined. The employee has been told.")
 
     def _reschedule(self, card):
+        """Propose other times for a request."""
         answer = self._ask_times()
         if answer is None:
             return
@@ -488,6 +541,7 @@ class MeetingsScreen(QWidget):
         self._done(ok, result, "Other times sent. The employee will pick one.")
 
     def _cancel(self, card):
+        """Cancel a request or an accepted meeting after a confirmation."""
         booked = card.row["status"] == "accepted"
         if not self._confirm("Cancel meeting" if booked else "Cancel request",
                              "Cancel this meeting? It will be removed from both calendars." if booked

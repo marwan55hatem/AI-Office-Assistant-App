@@ -17,6 +17,7 @@ class LogoTile(QLabel):
     """The accent logo square (the app logo is always the bot icon; ``glyph`` is ignored)."""
 
     def __init__(self, glyph, size=64):
+        """The rounded logo square of the login and sign-up pages."""
         super().__init__()
         self._size = size
         self.setFixedSize(size, size)

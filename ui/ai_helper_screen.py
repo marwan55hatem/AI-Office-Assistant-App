@@ -31,6 +31,7 @@ class DropZone(QFrame):
     """Clickable frame that emulates a drag & drop file target."""
 
     def __init__(self, on_click, parent=None):
+        """A dashed box that opens the file chooser when clicked."""
         super().__init__(parent)
         self._on_click = on_click
         self.setObjectName("DropZone")
@@ -39,6 +40,7 @@ class DropZone(QFrame):
         self.setToolTip("Click to choose a PDF or TXT file")
 
     def mousePressEvent(self, event):
+        """A left click anywhere in the box opens the file chooser."""
         if event.button() == Qt.LeftButton:
             self._on_click()
         super().mousePressEvent(event)
@@ -50,6 +52,7 @@ class AIHelperScreen(QWidget):
     go_back = pyqtSignal()
 
     def __init__(self, user=None, db=None, parent=None):
+        """The AI Helper page with two tabs: summarize a document and translate text."""
         super().__init__(parent)
         self.user = user or {"id": 2, "full_name": "Marwan Hatem"}
         self.db = db
@@ -73,6 +76,7 @@ class AIHelperScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the header and the two tabs."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -101,6 +105,7 @@ class AIHelperScreen(QWidget):
         """Pages expose refresh() for the shell's navigation/timer hook."""
 
     def _build_header(self):
+        """Build the title bar of the page."""
         header = QFrame()
         header.setObjectName("Navbar")
         header.setFixedHeight(theme.NAVBAR_HEIGHT)
@@ -118,6 +123,7 @@ class AIHelperScreen(QWidget):
 
     # ------------------------------ tab 1 ------------------------------ #
     def _build_summarize_tab(self):
+        """Build the Summarize tab from its left (input) and right (result) sides."""
         page = QWidget()
         page.setObjectName("TabPage")
 
@@ -130,6 +136,7 @@ class AIHelperScreen(QWidget):
         return page
 
     def _build_summarize_left(self):
+        """Left side: the drop box for a PDF or TXT file, the chosen file name and the Summarize button."""
         column = QWidget()
         column.setFixedWidth(380)
 
@@ -190,6 +197,7 @@ class AIHelperScreen(QWidget):
         return column
 
     def _build_summarize_right(self):
+        """Right side: the summary with Copy and Save buttons."""
         column = QWidget()
 
         layout = QVBoxLayout(column)
@@ -230,6 +238,7 @@ class AIHelperScreen(QWidget):
 
     # ------------------------------ tab 2 ------------------------------ #
     def _build_translate_tab(self):
+        """Build the Translate tab from its left (input) and right (result) sides."""
         page = QWidget()
         page.setObjectName("TabPage")
 
@@ -248,6 +257,7 @@ class AIHelperScreen(QWidget):
         return page
 
     def _build_language_row(self):
+        """Source and target language boxes with a swap button."""
         row = QHBoxLayout()
         row.setSpacing(theme.SP_3)
 
@@ -290,6 +300,7 @@ class AIHelperScreen(QWidget):
         self.trans_status_label.clear()
 
     def _build_translate_left(self):
+        """Left side: the text to translate with a character counter."""
         column = QWidget()
 
         layout = QVBoxLayout(column)
@@ -327,6 +338,7 @@ class AIHelperScreen(QWidget):
         return column
 
     def _build_translate_right(self):
+        """Right side: the translation with Copy and Save buttons."""
         column = QWidget()
 
         layout = QVBoxLayout(column)
@@ -368,6 +380,7 @@ class AIHelperScreen(QWidget):
     #  Actions
     # ------------------------------------------------------------------ #
     def _pick_file(self):
+        """Let the user choose a PDF or text file to summarize."""
         path, _ = QFileDialog.getOpenFileName(
             self, "Choose a document", "", "Documents (*.pdf *.txt)"
         )
@@ -377,6 +390,7 @@ class AIHelperScreen(QWidget):
         self.file_label.setText(f"📎  {os.path.basename(path)}")
 
     def _on_summarize(self):
+        """Check the input and summarize the file in a background thread."""
         if not self.file_path:
             QMessageBox.warning(
                 self,
@@ -435,18 +449,22 @@ class AIHelperScreen(QWidget):
         self._sum_worker.start()
 
     def _on_summary_done(self, summary_text):
+        """Show the finished summary."""
         self.summary_output.setPlainText(summary_text)
         self.sum_status.setText("✅  Done")
 
     def _on_summary_failed(self, error_message):
+        """Tell the user why summarizing failed."""
         QMessageBox.critical(self, "Summarization failed", error_message)
         self.sum_status.setText("")
 
     def _on_summary_finished(self):
+        """Unlock the button when the background job ends, however it ended."""
         self._sum_busy = False
         self.summarize_button.setEnabled(True)
 
     def _on_translate(self):
+        """Check the input and translate it in a background thread."""
         text = self.translate_input.toPlainText().strip()
         if not text:
             QMessageBox.warning(
@@ -512,6 +530,7 @@ class AIHelperScreen(QWidget):
         self._trans_worker.start()
 
     def _on_translate_done(self, translated):
+        """Show the translation (right-to-left when the target is Arabic)."""
         self.translate_output.setPlainText(translated)
         if self.tgt_lang.currentText() == "Arabic":
             self.translate_output.setLayoutDirection(Qt.RightToLeft)
@@ -520,14 +539,17 @@ class AIHelperScreen(QWidget):
         self.trans_status_label.setText("✅  Done")
 
     def _on_translate_failed(self, error_message):
+        """Tell the user why translating failed."""
         QMessageBox.critical(self, "Translation failed", error_message)
         self.trans_status_label.setText("")
 
     def _on_translate_finished(self):
+        """Unlock the button when the background job ends, however it ended."""
         self._trans_busy = False
         self.translate_button.setEnabled(True)
 
     def _update_char_count(self):
+        """Show the number of characters and turn it red above the limit."""
         count = len(self.translate_input.toPlainText())
         self.char_count.setText(f"{count} / {MAX_CHARS}")
         over = count > MAX_CHARS
@@ -535,6 +557,7 @@ class AIHelperScreen(QWidget):
         theme.repolish(self.char_count)
 
     def _copy_text(self, text_edit):
+        """Copy the text of a box to the clipboard."""
         text = text_edit.toPlainText()
         if not text.strip():
             QMessageBox.warning(self, "Nothing to copy", "There is no text to copy yet.")
@@ -543,6 +566,7 @@ class AIHelperScreen(QWidget):
         QMessageBox.information(self, "Copied", "Text copied to the clipboard.")
 
     def _save_text(self, text_edit, default_name):
+        """Save the text of a box to a file the user chooses."""
         text = text_edit.toPlainText()
         if not text.strip():
             QMessageBox.warning(self, "Nothing to save", "There is no text to save yet.")

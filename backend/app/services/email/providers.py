@@ -26,6 +26,7 @@ logger = logging.getLogger("office.email")
 
 @dataclass(frozen=True)
 class OutgoingEmail:
+    """One e-mail to send: address, subject, text and HTML body, and a key that stops duplicates."""
     to: str
     subject: str
     text: str
@@ -35,7 +36,9 @@ class OutgoingEmail:
 
 
 class SendError(Exception):
+    """A send failed; permanent tells the worker not to try again."""
     def __init__(self, reason: str, permanent: bool = False):
+        """Keep the reason and whether the failure can be retried."""
         super().__init__(reason)
         self.reason = reason[:200]
         self.permanent = permanent
@@ -48,9 +51,11 @@ def mask(address: str) -> str:
 
 
 class EmailProvider:
+    """Interface of an e-mail sender: send returns the provider's message id."""
     name = "base"
 
     def send(self, message: OutgoingEmail) -> str:              # pragma: no cover - interface
+        """Send one e-mail; raise SendError on failure."""
         raise NotImplementedError
 
 
@@ -64,6 +69,7 @@ class ConsoleProvider(EmailProvider):
     name = "console"
 
     def send(self, message: OutgoingEmail) -> str:
+        """Log that an e-mail would be sent (with a masked address) instead of sending it."""
         logger.info("e-mail (console, not sent) to=%s subject_chars=%d", mask(message.to), len(message.subject))
         return f"console-{uuid.uuid4().hex[:12]}"
 
@@ -77,6 +83,7 @@ class FakeProvider(EmailProvider):
     failures: list[SendError] = field(default_factory=list)
 
     def send(self, message: OutgoingEmail) -> str:
+        """Keep the message in memory, or raise the next prepared failure."""
         if self.failures:
             raise self.failures.pop(0)
         self.sent.append(message)
@@ -84,19 +91,23 @@ class FakeProvider(EmailProvider):
 
 
 def _http_error(provider: str, response: httpx.Response) -> SendError:
+    """Turn an HTTP answer into a SendError: 408, 429 and 5xx can be retried, other errors are permanent."""
     code = response.status_code
     transient = code == 429 or code >= 500 or code == 408
     return SendError(f"{provider} answered HTTP {code}", permanent=not transient)
 
 
 class _HttpProvider(EmailProvider):
+    """Base of the providers that send by calling a web API."""
     url = ""
 
     def __init__(self, settings: Settings, client: httpx.Client | None = None):
+        """Keep the settings and an HTTP client (replaceable in tests)."""
         self.settings = settings
         self.client = client or httpx.Client(timeout=15.0)
 
     def _post(self, payload: dict, headers: dict) -> httpx.Response:
+        """POST the payload with the headers and return the answer."""
         try:
             response = self.client.post(self.url, json=payload, headers=headers)
         except httpx.HTTPError as error:
@@ -112,6 +123,7 @@ class ResendProvider(_HttpProvider):
     url = "https://api.resend.com/emails"
 
     def send(self, message: OutgoingEmail) -> str:
+        """Send through the Resend web API."""
         key = self.settings.resend_api_key
         if key is None or not key.get_secret_value():
             raise SendError("RESEND_API_KEY is not set", permanent=True)
@@ -131,6 +143,7 @@ class SendGridProvider(_HttpProvider):
     url = "https://api.sendgrid.com/v3/mail/send"
 
     def send(self, message: OutgoingEmail) -> str:
+        """Send through the SendGrid web API."""
         key = self.settings.sendgrid_api_key
         if key is None or not key.get_secret_value():
             raise SendError("SENDGRID_API_KEY is not set", permanent=True)
@@ -147,12 +160,15 @@ class SendGridProvider(_HttpProvider):
 
 
 class SmtpProvider(EmailProvider):
+    """Send through any SMTP server."""
     name = "smtp"
 
     def __init__(self, settings: Settings):
+        """Keep the SMTP settings."""
         self.settings = settings
 
     def send(self, message: OutgoingEmail) -> str:
+        """Open a connection to the SMTP server and send the message."""
         s = self.settings
         if not s.smtp_host:
             raise SendError("SMTP_HOST is not set", permanent=True)
@@ -200,6 +216,7 @@ def set_provider(provider: EmailProvider | None) -> None:
 
 
 def get_provider(settings: Settings | None = None) -> EmailProvider:
+    """The sender chosen by the EMAIL_PROVIDER setting; the test sender is refused in production."""
     if _override is not None:
         return _override
     settings = settings or get_settings()

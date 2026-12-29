@@ -20,6 +20,7 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 
 
 def _range(start: date, end: date) -> reports.DateRange:
+    """Build a date range; an invalid range becomes a 422 answer."""
     try:
         return reports.DateRange(start, end)
     except reports.RangeError as error:
@@ -27,6 +28,7 @@ def _range(start: date, end: date) -> reports.DateRange:
 
 
 def _cached(principal, key, compute):
+    """Return the cached report or compute and keep it."""
     cached = report_cache.get(principal.company_id, key)
     if cached is not None:
         return cached
@@ -39,6 +41,7 @@ def _cached(principal, key, compute):
 def overview(principal: CurrentManager, start: date = Query(...), end: date = Query(...),
              today: date | None = None, limit: int = Query(20, ge=1, le=200), offset: int = Query(0, ge=0),
              sort: Literal["focus_pct", "hours", "name", "distraction_pct", "tasks"] = "focus_pct"):
+    """Manager: the team report for a range."""
     rng = _range(start, end)
     today = today or end
     return _cached(principal, ("overview", rng.start, rng.end, today, limit, offset, sort),
@@ -49,6 +52,7 @@ def overview(principal: CurrentManager, start: date = Query(...), end: date = Qu
 @router.get("/trends")
 def trends(principal: CurrentUser, start: date = Query(...), end: date = Query(...),
            bucket: Literal["day", "week"] = "day", user_id: uuid.UUID | None = None):
+    """Focus trend for the team (manager) or for the caller."""
     rng = _range(start, end)
     if user_id is None and not principal.is_manager:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a manager can see the whole company")
@@ -60,6 +64,7 @@ def trends(principal: CurrentUser, start: date = Query(...), end: date = Query(.
 @router.get("/employee/{user_id}")
 def employee_report(user_id: uuid.UUID, principal: CurrentUser, start: date = Query(...), end: date = Query(...),
                     today: date | None = None):
+    """One employee's report with the team average for comparison."""
     rng = _range(start, end)
     user = target_user(principal, user_id)
     if user.role != "employee" or user.status != "active":

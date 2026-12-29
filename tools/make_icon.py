@@ -21,6 +21,7 @@ SIZES = [16, 24, 32, 48, 64, 128, 256]
 
 
 def main():
+    """Draw the app icon and save it in the sizes Windows needs."""
     from PIL import Image
 
     from ui import icons

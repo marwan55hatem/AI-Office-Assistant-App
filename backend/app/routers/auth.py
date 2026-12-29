@@ -33,6 +33,7 @@ def _client_ip(request: Request) -> str:
 
 
 def _limit(request: Request, email: str, action: str) -> None:
+    """Rate-limit an action per address and per e-mail; too many tries get a 429."""
     settings = get_settings()
     ip = _client_ip(request)
     if not login_limiter.hit(f"{action}:ip:{ip}", settings.login_attempts_per_ip_per_minute):
@@ -42,11 +43,13 @@ def _limit(request: Request, email: str, action: str) -> None:
 
 
 def _fail(error: AuthError):
+    """Turn a service error into the matching HTTP error."""
     raise HTTPException(error.status, str(error)) from None
 
 
 @router.post("/register-company", response_model=TokenPair, status_code=status.HTTP_201_CREATED)
 def register_company(body: RegisterCompany, request: Request):
+    """Create a company and its first manager and return the tokens."""
     _limit(request, body.email, "register")
     try:
         return auth_service.register_company(body.company_name, body.owner_name, body.email, body.password)
@@ -56,6 +59,7 @@ def register_company(body: RegisterCompany, request: Request):
 
 @router.post("/login", response_model=TokenPair)
 def login(body: Login, request: Request):
+    """Check the e-mail and password and return the tokens."""
     _limit(request, body.email, "login")
     try:
         return auth_service.login(body.email, body.password)
@@ -65,6 +69,7 @@ def login(body: Login, request: Request):
 
 @router.post("/refresh", response_model=TokenPair)
 def refresh(body: RefreshRequest):
+    """Exchange a refresh token for a new pair; the old one stops working."""
     try:
         return auth_service.refresh(body.refresh_token)
     except AuthError as error:
@@ -73,11 +78,13 @@ def refresh(body: RefreshRequest):
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(body: RefreshRequest):
+    """Revoke a refresh token."""
     auth_service.logout(body.refresh_token)
 
 
 @router.post("/join", response_model=JoinResult, status_code=status.HTTP_201_CREATED)
 def join(body: Join, request: Request):
+    """Join a company with a company code or an invite; the account waits for a manager's approval."""
     _limit(request, body.email, "join")
     try:
         auth_service.join(body.full_name, body.email, body.password, body.invite_token, body.company_code)
@@ -88,6 +95,7 @@ def join(body: Join, request: Request):
 
 @router.get("/me", response_model=MeOut)
 def me(principal: CurrentUser):
+    """The signed-in user and the company."""
     company = CompanyRepository(principal.session, principal.company_id).get()
     company_out = CompanyOut.model_validate(company)
     if not principal.is_manager:
@@ -108,6 +116,7 @@ def forgot_password(body: PasswordForgot, request: Request) -> dict:
 
 @router.post("/password/reset", status_code=status.HTTP_204_NO_CONTENT)
 def reset_password(body: PasswordReset, request: Request):
+    """Set a new password with a reset token."""
     _limit(request, "reset-token", "reset-use")
     try:
         auth_service.reset_password(body.token, body.new_password)
@@ -117,6 +126,7 @@ def reset_password(body: PasswordReset, request: Request):
 
 @router.post("/change-password", response_model=TokenPair)
 def change_password(body: PasswordChange, principal: CurrentUser, request: Request):
+    """Change the password of the signed-in user, which ends the other sign-ins."""
     _limit(request, principal.user.email, "password")
     try:
         return auth_service.change_password(principal.session, principal.user, body.current_password,

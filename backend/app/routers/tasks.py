@@ -25,6 +25,7 @@ Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 
 
 class TaskIn(BaseModel):
+    """Body to create a task; a manager may give it to an employee."""
     model_config = ConfigDict(extra="forbid")
     user_id: uuid.UUID | None = None
     title: Title
@@ -35,12 +36,14 @@ class TaskIn(BaseModel):
 
 
 class DeadlineIn(BaseModel):
+    """Body to set or clear a deadline."""
     model_config = ConfigDict(extra="forbid")
     deadline_date: date | None = None
     deadline_time: time | None = None
 
 
 class TaskOut(BaseModel):
+    """A task as the API returns it."""
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     user_id: uuid.UUID
@@ -56,6 +59,7 @@ class TaskOut(BaseModel):
 
 
 def _order():
+    """Open tasks first, newest first within each group."""
     return (Task.is_done.asc(), Task.created_at.desc())
 
 
@@ -78,6 +82,7 @@ def list_tasks(principal: CurrentUser, user_id: uuid.UUID | None = None,
 
 @router.post("", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
 def create_task(body: TaskIn, principal: CurrentUser):
+    """Create a task for the caller, or (manager) for an employee, and queue the e-mail for an urgent one."""
     owner = target_user(principal, body.user_id)
     assigned_by = principal.user.id if owner.id != principal.user.id else None
     task = TaskRepository(principal.session, principal.company_id).add(
@@ -89,6 +94,7 @@ def create_task(body: TaskIn, principal: CurrentUser):
 
 
 def _editable(principal, task_id: uuid.UUID) -> Task:
+    """A task the caller may change: managers any, employees their own, else a 404."""
     task = TaskRepository(principal.session, principal.company_id).get(task_id)
     if task is None or (not principal.is_manager and task.user_id != principal.user.id):
         raise NOT_FOUND
@@ -97,6 +103,7 @@ def _editable(principal, task_id: uuid.UUID) -> Task:
 
 @router.post("/{task_id}/toggle", response_model=TaskOut)
 def toggle(task_id: uuid.UUID, principal: CurrentUser):
+    """Mark a task done or not done."""
     task = _editable(principal, task_id)
     done = not task.is_done
     return TaskRepository(principal.session, principal.company_id).update(
@@ -105,6 +112,7 @@ def toggle(task_id: uuid.UUID, principal: CurrentUser):
 
 @router.patch("/{task_id}/deadline", response_model=TaskOut)
 def set_deadline(task_id: uuid.UUID, body: DeadlineIn, principal: CurrentUser):
+    """Set or clear a task's deadline."""
     task = _editable(principal, task_id)
     return TaskRepository(principal.session, principal.company_id).update(
         task, deadline_date=body.deadline_date,
@@ -113,6 +121,7 @@ def set_deadline(task_id: uuid.UUID, body: DeadlineIn, principal: CurrentUser):
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete(task_id: uuid.UUID, principal: CurrentUser):
+    """Delete a task; an employee cannot delete a task a manager gave them."""
     task = _editable(principal, task_id)
     if not principal.is_manager and task.assigned_by is not None:
         raise NOT_FOUND                     # an employee cannot delete an assigned task

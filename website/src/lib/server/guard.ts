@@ -21,12 +21,14 @@ export function crossSite(request: Request): Response | null {
   return null;
 }
 
+/** Read the JSON body of a request; larger bodies are refused. */
 export async function readJson(request: Request, maxBytes = 64 * 1024): Promise<unknown> {
   const text = await request.text();
   if (text.length > maxBytes) throw new Error("too large");
   return text ? JSON.parse(text) : null;
 }
 
+/** The answer when the API cannot be reached. */
 export function offline() {
   return Response.json({ detail: "offline" }, { status: 503 });
 }

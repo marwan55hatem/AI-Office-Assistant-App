@@ -10,7 +10,9 @@ from collections import defaultdict, deque
 
 
 class RateLimiter:
+    """Counts actions per key in a time window, to slow down repeated sign-in attempts."""
     def __init__(self, window_seconds: float = 60.0):
+        """window_seconds is how long an action is counted."""
         self.window = window_seconds
         self._hits: dict[str, deque] = defaultdict(deque)
         self._lock = threading.Lock()
@@ -28,6 +30,7 @@ class RateLimiter:
             return True
 
     def reset(self) -> None:
+        """Forget all counts (tests)."""
         with self._lock:
             self._hits.clear()
 

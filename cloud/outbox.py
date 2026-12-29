@@ -21,11 +21,16 @@ MAX_EVENTS_PER_BATCH = 500
 
 
 def utc_now() -> str:
+    """The current time in UTC as ISO text (what the server stores)."""
     return datetime.now(timezone.utc).isoformat()
 
 
 class Outbox:
+    """A small SQLite file that holds session data until the server has it, so nothing is lost when the
+    connection drops.
+    """
     def __init__(self, path: str):
+        """Open (or create) the outbox file with its two tables: sessions and events waiting to be sent."""
         self._lock = threading.Lock()
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.executescript("""
@@ -40,6 +45,7 @@ class Outbox:
 
     # ------------------------------------------------------------------ writes (UI thread)
     def start_session(self, session_id: str, local_date: str) -> None:
+        """Queue a new session with all counters at zero."""
         body = {"id": session_id, "local_date": local_date, "started_at": utc_now(),
                 **{name: 0 for name in COUNTERS}}
         with self._lock:
@@ -74,6 +80,7 @@ class Outbox:
             self._db.commit()
 
     def add_event(self, session_id: str, event_type: str) -> None:
+        """Queue one session event with a random id, so the server can ignore a repeat."""
         body = {"id": str(uuid.uuid4()), "session_id": session_id, "event_type": event_type,
                 "occurred_at": utc_now()}
         with self._lock:
@@ -82,6 +89,7 @@ class Outbox:
 
     # ------------------------------------------------------------------ sending (sync thread)
     def pending(self) -> int:
+        """How many sessions and events are still waiting to be sent."""
         with self._lock:
             sessions = self._db.execute(
                 "SELECT COUNT(*) FROM pending_sessions WHERE version > sent_version").fetchone()[0]
@@ -122,6 +130,7 @@ class Outbox:
         return left == 0
 
     def close(self) -> None:
+        """Close the file."""
         with self._lock:
             self._db.close()
 
@@ -130,6 +139,7 @@ class SyncLoop(threading.Thread):
     """Sends the outbox every few seconds in the background; ``wake()`` sends at once."""
 
     def __init__(self, outbox: Outbox, api, interval: float = 5.0):
+        """A background thread that sends the outbox every interval seconds."""
         super().__init__(name="outbox-sync", daemon=True)
         self.outbox = outbox
         self.api = api
@@ -138,9 +148,11 @@ class SyncLoop(threading.Thread):
         self._stopping = threading.Event()
 
     def wake(self) -> None:
+        """Send now instead of waiting for the next interval."""
         self._wake.set()
 
     def stop(self, flush: bool = True) -> None:
+        """Stop the thread and, with flush, try one last time to send what is left."""
         self._stopping.set()
         self._wake.set()
         if self.is_alive():
@@ -149,6 +161,7 @@ class SyncLoop(threading.Thread):
             self._send_all()
 
     def run(self) -> None:
+        """Wait for the interval or a wake-up, then send, until stopped."""
         while not self._stopping.is_set():
             self._wake.wait(self.interval)
             self._wake.clear()
@@ -156,6 +169,7 @@ class SyncLoop(threading.Thread):
                 self._send_all()
 
     def _send_all(self) -> None:
+        """Send the outbox in up to 20 batches; offline or refused data stays queued and is retried."""
         from cloud.api import ApiError, Offline, SessionExpired
 
         if not self.api.signed_in:

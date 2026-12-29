@@ -42,6 +42,7 @@ class SettingsScreen(QWidget):
     profile_updated = pyqtSignal(str, str)
 
     def __init__(self, user=None, db=None, parent=None):
+        """The Settings page: profile, password, appearance, AI assistant, e-mail notifications and About."""
         super().__init__(parent)
         self.user = user if user is not None else {"id": 2, "full_name": "Marwan Hatem"}
         self.db = db
@@ -53,6 +54,7 @@ class SettingsScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the page as a scrolling column of cards."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -92,6 +94,7 @@ class SettingsScreen(QWidget):
         root.addWidget(scroll, 1)
 
     def _build_header(self):
+        """Build the title bar of the page."""
         header = QFrame()
         header.setObjectName("Navbar")
         header.setFixedHeight(theme.NAVBAR_HEIGHT)
@@ -107,12 +110,14 @@ class SettingsScreen(QWidget):
 
     @staticmethod
     def _caption(text):
+        """A small label above a field."""
         label = QLabel(text)
         label.setObjectName("FieldLabel")
         return label
 
     @staticmethod
     def _status_label():
+        """An empty message label, shown red until it reports a success."""
         label = QLabel("")
         label.setObjectName("ErrorLabel")
         label.setWordWrap(True)
@@ -121,6 +126,7 @@ class SettingsScreen(QWidget):
 
     @staticmethod
     def _show_status(label, message, ok):
+        """Show a message in green for success or red for an error."""
         label.setObjectName("SuccessLabel" if ok else "ErrorLabel")
         theme.repolish(label)
         label.setText(message)
@@ -128,6 +134,7 @@ class SettingsScreen(QWidget):
 
     # ------------------------------ profile ---------------------------- #
     def _build_profile_card(self):
+        """Profile card: initials badge, full name and the sign-in e-mail."""
         card, layout = make_card("🧑  Profile")
 
         identity = QHBoxLayout()
@@ -178,6 +185,7 @@ class SettingsScreen(QWidget):
 
     # ------------------------------ password --------------------------- #
     def _build_password_card(self):
+        """Password card: current, new and confirmation fields with a strength bar."""
         card, layout = make_card("🔒  Change Password")
 
         layout.addWidget(self._caption("Current password"))
@@ -234,6 +242,7 @@ class SettingsScreen(QWidget):
         return row
 
     def _update_strength(self, *_args):
+        """Rate the new password (weak, good, strong) by its length and fill the strength bar."""
         length = len(self.new_password_input.text())
         if length >= 12:
             score, level = 3, "strong"
@@ -253,6 +262,7 @@ class SettingsScreen(QWidget):
 
     # ------------------------------ appearance ------------------------- #
     def _build_appearance_card(self):
+        """Appearance card: light or dark theme with a live preview."""
         card, layout = make_card(
             "🎨  Appearance", "The theme applies immediately and is remembered."
         )
@@ -305,6 +315,7 @@ class SettingsScreen(QWidget):
         "limited time (up to 30 days) to investigate problems or abuse, under its own terms.")
 
     def _build_ai_card(self):
+        """AI assistant card: choose whether AI Chat may use the language model."""
         card, layout = make_card(
             "🤖  AI assistant",
             "The AI Chat answers questions about your tasks, calendar and team from your own data. "
@@ -331,6 +342,7 @@ class SettingsScreen(QWidget):
         return card
 
     def _refresh_ai_card(self):
+        """Show the saved choice; the box is locked off when the model is switched off for the whole app."""
         forced = preferences.forced_off()
         self.ai_model_check.blockSignals(True)
         self.ai_model_check.setChecked(preferences.use_ai_model() and not forced)
@@ -345,6 +357,7 @@ class SettingsScreen(QWidget):
         self.ai_status_label.setText(text)
 
     def _on_ai_model_toggled(self, checked):
+        """Save the choice to use the language model."""
         preferences.set_use_ai_model(checked)
         self._refresh_ai_card()
 
@@ -352,6 +365,7 @@ class SettingsScreen(QWidget):
     EMAIL_LANGUAGES = (("English", "en"), ("العربية (Arabic)", "ar"))
 
     def _build_email_card(self):
+        """Notifications card: e-mail on/off and the language of the e-mails."""
         card, layout = make_card(
             "✉️  Notifications",
             "E-mails from your company's Office Assistant server to your sign-in address.")
@@ -393,18 +407,22 @@ class SettingsScreen(QWidget):
             widget.blockSignals(False)
 
     def _save_email(self, **change):
+        """Save an e-mail preference on the server and show the result."""
         ok, message = self.db.set_email_preferences(**change)
         self._show_status(self.email_status, message, ok)
         if not ok:
             self._refresh_email_card()              # show what the server really has
 
     def _on_email_toggled(self, checked):
+        """Turn e-mail notifications on or off."""
         self._save_email(email_notifications=checked)
 
     def _on_email_language(self, _index):
+        """Change the language of the e-mails."""
         self._save_email(language=self.email_language_combo.currentData())
 
     def _swatch(self, colour, caption):
+        """One coloured square with its caption for the theme preview."""
         holder = QWidget()
         row = QHBoxLayout(holder)
         row.setContentsMargins(0, 0, 0, 0)
@@ -424,6 +442,7 @@ class SettingsScreen(QWidget):
         return holder
 
     def _rebuild_preview(self):
+        """Redraw the preview colours for the current theme."""
         while self.preview_row.count():
             item = self.preview_row.takeAt(0)
             widget = item.widget()
@@ -441,11 +460,13 @@ class SettingsScreen(QWidget):
         self.preview_row.addStretch(1)
 
     def _sync_theme_buttons(self):
+        """Check the button of the theme that is in use."""
         light = theme.current_theme() == "light"
         self.light_button.setChecked(light)
         self.dark_button.setChecked(not light)
 
     def _on_theme(self, name):
+        """Apply the chosen theme to the whole app at once."""
         if name != theme.current_theme():
             theme.apply_theme(QApplication.instance(), name)
         self._sync_theme_buttons()
@@ -455,6 +476,7 @@ class SettingsScreen(QWidget):
 
     # ------------------------------ about ------------------------------ #
     def _build_about_card(self):
+        """About card: the app name, what it does and the project details."""
         card, layout = make_card("ℹ️  About")
 
         name = QLabel(APP_NAME)
@@ -488,6 +510,7 @@ class SettingsScreen(QWidget):
 
     @staticmethod
     def _initials(full_name):
+        """Up to two initials of a name for the badge ('?' when empty)."""
         parts = [part for part in str(full_name).split() if part]
         return "".join(part[0].upper() for part in parts[:2]) or "?"
 
@@ -521,6 +544,7 @@ class SettingsScreen(QWidget):
     #  Actions
     # ------------------------------------------------------------------ #
     def _on_save_profile(self):
+        """Check and save the changed name; the sign-in e-mail cannot be changed here."""
         full_name = self.full_name_input.text().strip()
         username = self.username_input.text().strip()
 
@@ -558,6 +582,7 @@ class SettingsScreen(QWidget):
         self.profile_updated.emit(full_name, username)
 
     def _on_change_password(self):
+        """Check the three password fields and change the password on the server."""
         current = self.current_password_input.text()
         new = self.new_password_input.text()
         confirm = self.confirm_password_input.text()

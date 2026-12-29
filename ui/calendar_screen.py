@@ -83,6 +83,7 @@ class EventCalendar(QCalendarWidget):
     """
 
     def __init__(self, parent=None):
+        """A month calendar without its own header; days with events get a dot."""
         super().__init__(parent)
         self._event_days = set()           # {'YYYY-MM-DD'}
         self.setNavigationBarVisible(False)
@@ -123,6 +124,7 @@ class EventRow(QFrame):
     clicked = pyqtSignal(int)
 
     def __init__(self, event, show_date=False, show_attendees=None, parent=None):
+        """One event line: time, title, and optionally the date and who is invited."""
         super().__init__(parent)
         self.event_id = event["id"]
         self.setObjectName("EventRow")
@@ -170,6 +172,7 @@ class EventRow(QFrame):
             outer.addWidget(who)
 
     def mousePressEvent(self, event):
+        """Clicking the row opens the event."""
         if event.button() == Qt.LeftButton:
             self.clicked.emit(self.event_id)
         super().mousePressEvent(event)
@@ -184,6 +187,7 @@ class CalendarScreen(QWidget):
     REFRESH_MS = 60000
 
     def __init__(self, user=None, db=None, parent=None):
+        """The Calendar page: a month view and the lists of the day's and upcoming events."""
         super().__init__(parent)
         self.user = user or {"id": 1, "full_name": "Admin Manager", "role": "manager"}
         self.db = db
@@ -198,6 +202,7 @@ class CalendarScreen(QWidget):
         self._timer.start()
 
     def _detect_manager(self):
+        """True when the signed-in user is a manager (only managers add and edit events)."""
         role = self.user.get("role")
         if role is None and self.db is not None and self.user.get("id") is not None:
             try:
@@ -211,6 +216,7 @@ class CalendarScreen(QWidget):
     #  UI
     # ------------------------------------------------------------------ #
     def _build_ui(self):
+        """Build the header, the month calendar and the event lists."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -254,6 +260,7 @@ class CalendarScreen(QWidget):
         self._update_month_label(self.calendar.yearShown(), self.calendar.monthShown())
 
     def _build_header(self):
+        """Build the title bar: the month label, previous/next month buttons and, for managers, New Event."""
         header = QFrame()
         header.setObjectName("Navbar")
         header.setFixedHeight(theme.NAVBAR_HEIGHT)
@@ -304,6 +311,7 @@ class CalendarScreen(QWidget):
 
     @staticmethod
     def _card():
+        """An empty card frame for a list."""
         card = QFrame()
         card.setObjectName("Card")
         theme.apply_card_shadow(card)
@@ -313,6 +321,7 @@ class CalendarScreen(QWidget):
         return card
 
     def _list_card(self, title_label, box_layout):
+        """Put a title and a list layout into a card."""
         card = self._card()
         card.layout().addWidget(title_label)
         card.layout().addLayout(box_layout)
@@ -323,6 +332,7 @@ class CalendarScreen(QWidget):
     #  Data
     # ------------------------------------------------------------------ #
     def _update_month_label(self, year, month):
+        """Show the month and year above the calendar."""
         self.month_label.setText("%s %d" % (_FULL_MONTHS[month - 1], year))
 
     def _auto_refresh(self):
@@ -331,6 +341,7 @@ class CalendarScreen(QWidget):
             self.refresh()
 
     def showEvent(self, event):
+        """Reload the events whenever the page is shown."""
         super().showEvent(event)
         self.refresh()
 
@@ -377,12 +388,14 @@ class CalendarScreen(QWidget):
             self._add_empty(self.upcoming_box, "No upcoming events.")
 
     def _add_row(self, layout, event, show_date=False, show_attendees=None):
+        """Add one event row to a list."""
         row = EventRow(event, show_date=show_date, show_attendees=show_attendees)
         row.clicked.connect(self._open_event)
         layout.addWidget(row)
 
     @staticmethod
     def _add_empty(layout, text):
+        """Show a muted 'no events' line in a list."""
         label = QLabel(text)
         label.setObjectName("EmptyLabel")
         layout.addWidget(label)
@@ -424,5 +437,6 @@ class CalendarScreen(QWidget):
         dialog.exec_()
 
     def _on_saved(self):
+        """After an event was saved, reload the lists."""
         self.refresh()
         self.changed.emit()

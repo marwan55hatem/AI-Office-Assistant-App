@@ -34,6 +34,7 @@ SAMPLE_TEXT = (
 
 
 def _storage():
+    """Check that the data folder and the outbox can be written."""
     from app_paths import USER_DATA_DIR
     from cloud.outbox import Outbox
 
@@ -52,22 +53,26 @@ def _storage():
 
 
 def _intent():
+    """Check that the intent classifier answers a sample question."""
     from assistant.intent_model import get_classifier
     intent, confidence = get_classifier().predict("what are my tasks for today")
     return f"{intent} ({confidence:.2f})"
 
 
 def _summarize():
+    """Check that the summarizer produces a summary."""
     from assistant.summarizer import Summarizer
     return Summarizer().summarize(SAMPLE_TEXT)
 
 
 def _translate():
+    """Check that the translator translates a sample sentence."""
     from assistant.translator import Translator
     return Translator("English", "Arabic").translate("The meeting starts at ten.")
 
 
 def _detect():
+    """Check that the detector runs on a blank picture."""
     from detection.detector import Detector, DEFAULT_MODEL
     _, person, phone = Detector(DEFAULT_MODEL).process_frame(np.zeros((480, 640, 3), dtype=np.uint8))
     return f"person={person} phone={phone}"

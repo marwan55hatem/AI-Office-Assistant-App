@@ -31,6 +31,7 @@ _UNSET = object()
 
 
 class EventIn(BaseModel):
+    """Body to create a calendar event."""
     model_config = ConfigDict(extra="forbid")
     title: Title
     event_date: date
@@ -40,6 +41,7 @@ class EventIn(BaseModel):
 
 
 class EventPatch(BaseModel):
+    """Body to change some fields of an event; fields left out are not touched."""
     model_config = ConfigDict(extra="forbid")
     title: Title | None = None
     event_date: date | None = None
@@ -49,17 +51,20 @@ class EventPatch(BaseModel):
 
 
 class AttendeesIn(BaseModel):
+    """Body that replaces the list of invited people."""
     model_config = ConfigDict(extra="forbid")
     user_ids: Annotated[list[uuid.UUID], Field(max_length=1000)]
 
 
 class Attendee(BaseModel):
+    """A person invited to an event."""
     id: uuid.UUID
     email: str
     full_name: str
 
 
 class EventOut(BaseModel):
+    """A calendar event as the API returns it."""
     id: uuid.UUID
     title: str
     description: str | None
@@ -74,6 +79,7 @@ class EventOut(BaseModel):
 
 
 def _attendees(principal, event_id) -> list[Attendee]:
+    """The people invited to an event, ordered by name."""
     rows = principal.session.execute(
         select(User.id, User.email, User.full_name)
         .join(CalendarAttendee, (CalendarAttendee.company_id == User.company_id) & (CalendarAttendee.user_id == User.id))
@@ -83,6 +89,7 @@ def _attendees(principal, event_id) -> list[Attendee]:
 
 
 def _out(principal, event: CalendarEvent, names, counts, with_attendees=False) -> EventOut:
+    """Shape an event row for the API, with the creator's name and the number of attendees."""
     creator = names.get(event.created_by)
     return EventOut(id=event.id, title=event.title, description=event.description, event_date=event.event_date,
                     start_time=event.start_time, end_time=event.end_time, created_by=event.created_by,
@@ -92,6 +99,7 @@ def _out(principal, event: CalendarEvent, names, counts, with_attendees=False) -
 
 
 def _counts(principal, event_ids) -> dict:
+    """Number of attendees for each of the given events, in one query."""
     if not event_ids:
         return {}
     rows = principal.session.execute(
@@ -102,15 +110,18 @@ def _counts(principal, event_ids) -> dict:
 
 
 def _names(principal):
+    """All users of the company by id, to look up names."""
     return {u.id: u for u in UserRepository(principal.session, principal.company_id).list()}
 
 
 def _attendee_ids(principal, event_id) -> set:
+    """The ids of the people invited to an event."""
     return set(principal.session.scalars(select(CalendarAttendee.user_id).where(
         CalendarAttendee.company_id == principal.company_id, CalendarAttendee.event_id == event_id)))
 
 
 def _visible_query(principal):
+    """Events the caller may see: the ones they created or were invited to."""
     invited = select(CalendarAttendee.event_id).where(CalendarAttendee.company_id == principal.company_id,
                                                       CalendarAttendee.user_id == principal.user.id)
     return CalendarEventRepository(principal.session, principal.company_id).query().where(
@@ -120,6 +131,7 @@ def _visible_query(principal):
 @router.get("", response_model=list[EventOut])
 def list_events(principal: CurrentUser, start: date | None = None, end: date | None = None,
                 limit: int = Query(1000, ge=1, le=5000)):
+    """The caller's events in an optional date range, in date and time order."""
     statement = _visible_query(principal)
     if start:
         statement = statement.where(CalendarEvent.event_date >= start)
@@ -133,6 +145,7 @@ def list_events(principal: CurrentUser, start: date | None = None, end: date | N
 
 
 def _visible(principal, event_id) -> CalendarEvent:
+    """One event the caller may see (managers may open any event of the company), else a 404."""
     event = principal.session.scalars(_visible_query(principal).where(CalendarEvent.id == event_id)).first()
     if event is None and principal.is_manager:
         event = CalendarEventRepository(principal.session, principal.company_id).get(event_id)
@@ -143,12 +156,14 @@ def _visible(principal, event_id) -> CalendarEvent:
 
 @router.get("/{event_id}", response_model=EventOut)
 def get_event(event_id: uuid.UUID, principal: CurrentUser):
+    """One event with its attendees."""
     event = _visible(principal, event_id)
     return _out(principal, event, _names(principal), _counts(principal, [event.id]), with_attendees=True)
 
 
 @router.post("", response_model=EventOut, status_code=status.HTTP_201_CREATED)
 def create_event(body: EventIn, principal: CurrentManager):
+    """Manager: create an event."""
     event = CalendarEventRepository(principal.session, principal.company_id).add(
         created_by=principal.user.id, **body.model_dump())
     return _out(principal, event, _names(principal), {})
@@ -156,6 +171,7 @@ def create_event(body: EventIn, principal: CurrentManager):
 
 @router.patch("/{event_id}", response_model=EventOut)
 def update_event(event_id: uuid.UUID, body: EventPatch, principal: CurrentManager):
+    """Manager: change some fields of an event."""
     events = CalendarEventRepository(principal.session, principal.company_id)
     event = events.get(event_id)
     if event is None:
@@ -174,6 +190,7 @@ def update_event(event_id: uuid.UUID, body: EventPatch, principal: CurrentManage
 
 @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_event(event_id: uuid.UUID, principal: CurrentManager):
+    """Manager: delete an event."""
     events = CalendarEventRepository(principal.session, principal.company_id)
     event = events.get(event_id)
     if event is None:

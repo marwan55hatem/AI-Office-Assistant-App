@@ -70,6 +70,7 @@ def _blocks(text):
     heading, blocks, current, in_code = "", [], [], False
 
     def flush():
+        """Close the block that is being collected."""
         if current:
             blocks.append((heading, "\n".join(current).strip()))
             current.clear()
@@ -118,6 +119,7 @@ def split_document(doc_id: int, filename: str, text: str, max_words: int = MAX_W
     chunks, current, words, current_heading = [], [], 0, None
 
     def emit():
+        """Close the chunk that is being collected."""
         if current:
             chunks.append(Chunk(doc_id, filename, current_heading or "", "\n\n".join(current)))
 

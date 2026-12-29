@@ -14,6 +14,7 @@ class ReadyWorker(QThread):
     failed = pyqtSignal(str)
 
     def run(self):
+        """Report 'ready' at once, because the model runs on the server."""
         self.loaded.emit("cloud")
 
 
@@ -30,6 +31,7 @@ class GenerateWorker(QThread):
     failed = pyqtSignal(str)
 
     def __init__(self, api, request, parent=None):
+        """Keep the server client and the question; the server builds the prompt."""
         super().__init__(parent)
         self._api = api
         self._request = {"chat_id": str(request["chat_id"]), "question": str(request["question"])}
@@ -41,6 +43,7 @@ class GenerateWorker(QThread):
         self._stopped = True
 
     def run(self):
+        """Stream the answer from the server and emit each piece; emit done or failed at the end."""
         from cloud.api import ApiError, Offline, SessionExpired
 
         try:

@@ -31,15 +31,18 @@ MAX_DAYS = 366
 
 
 class RangeError(ValueError):
+    """The requested report dates are not valid."""
     pass
 
 
 @dataclass(frozen=True)
 class DateRange:
+    """An inclusive range of days for a report."""
     start: date
     end: date
 
     def __post_init__(self):
+        """Refuse a range that ends before it starts or is longer than a year."""
         if self.end < self.start:
             raise RangeError("The end date is before the start date")
         if self.days > MAX_DAYS:
@@ -47,22 +50,27 @@ class DateRange:
 
     @property
     def days(self) -> int:
+        """Number of days in the range, both ends included."""
         return (self.end - self.start).days + 1
 
     def previous(self) -> "DateRange":
+        """The range of the same length just before this one, used for 'compared with the period before'."""
         return DateRange(self.start - timedelta(days=self.days), self.start - timedelta(days=1))
 
 
 def pct(part: float, whole: float) -> float:
+    """Percentage of part in whole with one decimal; 0 when there is no whole."""
     return round(100.0 * part / whole, 1) if whole else 0.0
 
 
 def hours(seconds: float) -> float:
+    """Seconds as hours with two decimals."""
     return round(seconds / 3600.0, 2)
 
 
 # ---------------------------------------------------------------- queries
 def employees(session: Session, company_id: uuid.UUID, only: uuid.UUID | None = None) -> list[User]:
+    """The active employees of the company, or just one of them."""
     statement = select(User).where(User.company_id == company_id, User.role == "employee", User.status == "active")
     if only is not None:
         statement = statement.where(User.id == only)
@@ -117,6 +125,7 @@ def task_sums(session: Session, company_id: uuid.UUID, user_ids: list, rng: Date
 
 
 def overdue_open_tasks(session: Session, company_id: uuid.UUID, user_ids: list, today: date) -> int:
+    """How many open tasks of these users were due before today."""
     if not user_ids:
         return 0
     return session.scalar(
@@ -126,6 +135,7 @@ def overdue_open_tasks(session: Session, company_id: uuid.UUID, user_ids: list, 
 
 
 def app_usage(session: Session, company_id: uuid.UUID, user_ids: list, rng: DateRange, limit: int = 10) -> list[dict]:
+    """The applications these users spent the most time in during the range."""
     if not user_ids:
         return []
     rows = session.execute(
@@ -147,6 +157,7 @@ def app_usage(session: Session, company_id: uuid.UUID, user_ids: list, rng: Date
 
 # ---------------------------------------------------------------- building blocks
 def totals_from(rows) -> dict:
+    """Add up focus, distraction and away seconds of the rows and compute their shares."""
     focus = sum(int(r.focus) for r in rows)
     distraction = sum(int(r.distraction) for r in rows)
     away = sum(int(r.away) for r in rows)
@@ -160,6 +171,7 @@ def totals_from(rows) -> dict:
 
 
 def task_summary(sums: dict) -> dict:
+    """Total and done tasks with the completion rate."""
     total = sum(t for t, _ in sums.values())
     done = sum(d for _, d in sums.values())
     return {"total": total, "done": done, "completion_rate": pct(done, total)}
@@ -168,6 +180,7 @@ def task_summary(sums: dict) -> dict:
 def change(current: dict, previous: dict, tasks_now: dict, tasks_before: dict) -> dict:
     """Period-over-period change: percentage points for shares, percent for hours."""
     def points(now, before, comparable):
+        """Difference in percentage points, or None when one of the periods has no data."""
         return round(now - before, 1) if comparable else None
 
     # a share is only comparable when both periods have tracked time (0 % of nothing is no data)
@@ -185,6 +198,7 @@ def change(current: dict, previous: dict, tasks_now: dict, tasks_before: dict) -
 
 
 def attendance_series(day_rows: dict, rng: DateRange, total_employees: int) -> list[dict]:
+    """For each day of the range, how many employees had a session."""
     out = []
     for offset in range(rng.days):
         day = rng.start + timedelta(days=offset)
@@ -224,6 +238,9 @@ def trend_points(day_rows: dict, rng: DateRange, bucket: str) -> list[dict]:
 
 
 def ranking_rows(staff: list[User], sums: dict, tasks: dict, team_focus_pct: float) -> list[dict]:
+    """One row per employee for the ranking table: focus share, hours and task completion, compared with the
+    team.
+    """
     rows = []
     for user in staff:
         s = sums.get(user.id)
@@ -254,6 +271,7 @@ SORTS = {
 # ---------------------------------------------------------------- the three reports
 def overview(session: Session, company_id: uuid.UUID, rng: DateRange, today: date, *, limit: int, offset: int,
              sort: str) -> dict:
+    """The team report: totals, change against the previous period, trends, ranking page and attendance."""
     staff = employees(session, company_id)
     ids = [u.id for u in staff]
     previous = rng.previous()
@@ -287,6 +305,7 @@ def overview(session: Session, company_id: uuid.UUID, rng: DateRange, today: dat
 
 
 def trends(session: Session, company_id: uuid.UUID, rng: DateRange, bucket: str, only: uuid.UUID | None) -> dict:
+    """Daily or weekly focus points for the team or one employee."""
     staff = employees(session, company_id, only)
     ids = [u.id for u in staff]
     return {"range": {"start": rng.start, "end": rng.end, "days": rng.days}, "bucket": bucket,
@@ -294,6 +313,7 @@ def trends(session: Session, company_id: uuid.UUID, rng: DateRange, bucket: str,
 
 
 def employee_report(session: Session, company_id: uuid.UUID, user: User, rng: DateRange, today: date) -> dict:
+    """One employee's report with the team average for comparison."""
     team = employees(session, company_id)
     team_ids = [u.id for u in team]
     previous = rng.previous()

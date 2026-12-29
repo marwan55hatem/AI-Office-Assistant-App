@@ -16,6 +16,7 @@ TABLES_SQL = "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER 
 
 
 def counts(url: str) -> dict:
+    """Row counts of the tables of a database."""
     engine = create_engine(url)
     with engine.connect() as connection:
         tables = [row[0] for row in connection.execute(text(TABLES_SQL))]
@@ -26,6 +27,7 @@ def counts(url: str) -> dict:
 
 
 def main() -> int:
+    """Compare the row counts of a restored backup with its source."""
     source, restored = counts(os.environ["SOURCE_URL"]), counts(os.environ["RESTORED_URL"])
     bad = 0
     for table in sorted(set(source) | set(restored)):

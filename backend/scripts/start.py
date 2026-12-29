@@ -46,6 +46,7 @@ def prepare_database_urls(env) -> None:
 
 
 def main() -> int:
+    """Start script of the server: prepare the database addresses, migrate, then start the API."""
     prepare_database_urls(os.environ)
     if os.environ.get("MIGRATIONS_DATABASE_URL"):
         print("start: applying database migrations", flush=True)

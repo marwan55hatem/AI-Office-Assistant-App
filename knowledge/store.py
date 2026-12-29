@@ -54,6 +54,7 @@ class KnowledgeBase:
     """Add / remove / search documents for one database."""
 
     def __init__(self, db):
+        """Open the document store of the database and prepare an empty search index."""
         self.db = db
         self.repo = db.knowledge           # only the document methods of the database
         self._cache = {}                # include_manager_only -> (signature, BM25Index)
@@ -88,6 +89,7 @@ class KnowledgeBase:
 
     # ------------------------------------------------------------------ search
     def _index(self, include_manager_only):
+        """The search index of the documents the user may read, rebuilt when they change."""
         signature = self.repo.knowledge_signature(include_manager_only)
         cached = self._cache.get(include_manager_only)
         if cached and cached[0] == signature:

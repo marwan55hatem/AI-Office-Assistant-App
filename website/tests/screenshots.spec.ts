@@ -5,6 +5,7 @@ import { API, apiCompany, apiEmployee, apiSessions, signIn } from "./helpers";
 /** Screenshots for the docs (runs only with SCREENSHOTS=1; files go to ../screenshots_redesign/cloud). */
 test.skip(!process.env.SCREENSHOTS, "set SCREENSHOTS=1 to make the screenshots");
 
+/** Folder and file prefix of the screenshots used in the documents. */
 const OUT = "../screenshots_redesign/cloud/phase8_";
 
 test("public pages", async ({ page }) => {

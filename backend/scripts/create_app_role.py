@@ -24,6 +24,7 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO {ROLE};
 
 
 def main() -> int:
+    """Create the limited database account the application uses."""
     owner_url = os.environ.get("MIGRATIONS_DATABASE_URL")
     password = os.environ.get("APP_ROLE_PASSWORD")
     if not owner_url or not password:
@@ -44,6 +45,7 @@ def main() -> int:
 
 
 def _apply(engine, password: str) -> bool:
+    """Create or update the account and its permissions."""
     with engine.begin() as connection:
         exists = connection.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": ROLE}).first()
         # A new role gets its limits explicitly. An existing one only gets the new password: hosted

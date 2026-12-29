@@ -20,13 +20,13 @@ from PyQt5.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
-    QTimeEdit,
     QVBoxLayout,
     QWidget,
 )
 
 from ui import theme
 from ui.calendar_screen import style_calendar_widget
+from ui.widgets import TimeField
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +49,7 @@ class CalendarEventDialog(QDialog):
     saved = pyqtSignal()
 
     def __init__(self, db, manager_id, event_id=None, parent=None, default_date=None):
+        """Dialog to create an event or, with event_id, to edit one."""
         super().__init__(parent)
         self.db = db
         self.manager_id = manager_id
@@ -77,11 +78,13 @@ class CalendarEventDialog(QDialog):
 
     @staticmethod
     def _caption(text):
+        """A small label above a field."""
         label = QLabel(text)
         label.setObjectName("FieldLabel")
         return label
 
     def _build_ui(self, default_date):
+        """Build the form: title, date, times, description and attendees."""
         layout = QVBoxLayout(self)
         layout.setContentsMargins(theme.SP_6, theme.SP_5, theme.SP_6, theme.SP_5)
         layout.setSpacing(theme.SP_2)
@@ -120,12 +123,11 @@ class CalendarEventDialog(QDialog):
         times = QHBoxLayout()
         times.setSpacing(theme.SP_3)
         self.start_check = QCheckBox("Set start time")
-        self.start_edit = QTimeEdit(DEFAULT_START)
+        self.start_edit = TimeField(DEFAULT_START)
         self.end_check = QCheckBox("Set end time")
-        self.end_edit = QTimeEdit(DEFAULT_END)
+        self.end_edit = TimeField(DEFAULT_END)
         for check, edit in ((self.start_check, self.start_edit),
                             (self.end_check, self.end_edit)):
-            edit.setDisplayFormat("HH:mm")
             edit.setMinimumWidth(110)
             edit.setEnabled(False)
             check.setCursor(Qt.PointingHandCursor)
@@ -220,6 +222,7 @@ class CalendarEventDialog(QDialog):
             box.setEnabled(not checked)
 
     def _show_error(self, message):
+        """Show a problem under the form."""
         self.error_label.setText(message)
         self.error_label.setVisible(True)
 
@@ -260,6 +263,7 @@ class CalendarEventDialog(QDialog):
                 if box.isChecked()]
 
     def _on_save(self):
+        """Check the form and save the event with its attendees."""
         title = self.title_input.text().strip()
         if not title:
             self._show_error("Please enter a title.")
@@ -310,6 +314,7 @@ class CalendarEventDialog(QDialog):
         self.accept()
 
     def _on_delete(self):
+        """Delete the event after a confirmation."""
         answer = QMessageBox.question(
             self, "Delete event",
             f"Delete “{self.title_input.text().strip()}” for everyone invited?",
@@ -333,6 +338,7 @@ class CalendarEventDetailDialog(QDialog):
     """Read-only view of an event (for everybody who did not create it)."""
 
     def __init__(self, db, event_id, parent=None):
+        """Read-only dialog with the details of one event."""
         super().__init__(parent)
         self.setWindowTitle("Event details")
         self.setMinimumWidth(520)
@@ -383,6 +389,7 @@ class CalendarEventDetailDialog(QDialog):
 
     @staticmethod
     def _line(text, object_name):
+        """A text line of the details."""
         label = QLabel(text)
         label.setObjectName(object_name)
         label.setWordWrap(True)

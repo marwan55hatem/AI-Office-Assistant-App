@@ -16,6 +16,7 @@ AI_MODEL_KEY = "ai/use_model"
 
 
 def _settings():
+    """The saved settings store of the app."""
     return QSettings(theme.SETTINGS_ORGANISATION, theme.SETTINGS_APPLICATION)
 
 

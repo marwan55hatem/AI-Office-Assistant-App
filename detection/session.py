@@ -34,6 +34,7 @@ class SessionState:
     """Time counters for one running session."""
 
     def __init__(self, session_id, user_id):
+        """Start the counters of a new session at zero."""
         self.session_id = session_id
         self.user_id = user_id
 

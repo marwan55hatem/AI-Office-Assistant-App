@@ -5,13 +5,16 @@ import { PageTitle } from "@/components/site";
 import { getDictionary, hasLocale } from "@/lib/i18n";
 import { alternates, pageLocale } from "@/lib/page";
 
+/** Page title and description for search engines. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/features">): Promise<Metadata> {
   const { lang } = await params;
   return hasLocale(lang) ? { title: getDictionary(lang).features.title, alternates: alternates(lang, "/features") } : {};
 }
 
+/** Screenshots shown on the Features page. */
 const SHOTS = ["phase4_reports_team_light.png", "phase6_meetings_manager_light.png", "phase7_messages_manager_light.png"];
 
+/** The Features page. */
 export default async function Features({ params }: PageProps<"/[lang]/features">) {
   const { t } = await pageLocale(params);
   return (

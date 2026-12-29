@@ -3,9 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { apiCompany, apiEmployee, apiSessions, signIn } from "./helpers";
 
+/** The public pages that are checked. */
 const PUBLIC = ["", "/how-it-works", "/features", "/privacy", "/download", "/faq", "/signin", "/signup",
   "/forgot-password", "/reset-password", "/no-such-page"];
 
+/** Check a page against WCAG 2.2 AA and fail on serious or critical problems. */
 async function audit(page: Page, label: string) {
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const serious = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");

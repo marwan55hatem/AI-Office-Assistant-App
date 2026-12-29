@@ -70,11 +70,13 @@ def hash_features(text):
 
 
 def _build_network():
+    """Build the small neural network class (imports torch only when needed)."""
     import torch.nn as nn
 
     class Net(nn.Module):
         """The small fastText-style network: EmbeddingBag -> hidden layer -> intents."""
         def __init__(self, classes):
+            """Layers: an embedding of the hashed words and a small classifier."""
             super().__init__()
             self.embed = nn.EmbeddingBag(BUCKETS, EMBED_DIM, mode="mean")
             self.head = nn.Sequential(
@@ -83,6 +85,7 @@ def _build_network():
             )
 
         def forward(self, ids, offsets):
+            """Scores of every intent for a batch of sentences."""
             return self.head(self.embed(ids, offsets))
 
     return Net
@@ -112,6 +115,7 @@ class IntentClassifier:
     """Load the trained network and classify a sentence."""
 
     def __init__(self, network, labels):
+        """Hold a trained network and its list of intent names."""
         self.network = network.eval()
         self.labels = list(labels)
 

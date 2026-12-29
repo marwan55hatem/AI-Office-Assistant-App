@@ -65,6 +65,7 @@ def clean_reply(text: str) -> str:
 
 
 def question_with_documents(question: str, hits) -> str:
+    """The question together with the numbered document passages the model may use."""
     parts = [DOCUMENT_INSTRUCTIONS, ""]
     for number, hit in enumerate(hits, 1):
         where = hit.filename + (" — " + hit.heading if hit.heading else "")

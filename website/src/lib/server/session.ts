@@ -16,9 +16,11 @@ import { cookies } from "next/headers";
  */
 
 export const API_URL = (process.env.API_URL ?? "http://127.0.0.1:8766").replace(/\/$/, "");
+/** Names of the cookies: access token, refresh token, and whether the user chose to stay signed in. */
 const ACCESS = "oa_at";
 const REFRESH = "oa_rt";
 const REMEMBER = "oa_rem";
+/** How many days "stay signed in" lasts. */
 const REFRESH_DAYS = 30;
 const secure = process.env.NODE_ENV === "production" && process.env.ALLOW_INSECURE_COOKIES !== "1";
 
@@ -27,6 +29,7 @@ type Jar = Awaited<ReturnType<typeof cookies>>;
 
 const base = { httpOnly: true, secure, sameSite: "lax" as const, path: "/" };
 
+/** Store the tokens in HttpOnly cookies; the access cookie ends just before the token expires. */
 export function writeTokens(jar: Jar, pair: TokenPair, remember: boolean) {
   const keep = remember ? { maxAge: REFRESH_DAYS * 24 * 3600 } : {};
   jar.set(ACCESS, pair.access_token, { ...base, maxAge: Math.max(pair.expires_in - 30, 30) });
@@ -34,10 +37,12 @@ export function writeTokens(jar: Jar, pair: TokenPair, remember: boolean) {
   jar.set(REMEMBER, remember ? "1" : "0", { ...base, ...keep });
 }
 
+/** Delete the sign-in cookies. */
 export function clearTokens(jar: Jar) {
   for (const name of [ACCESS, REFRESH, REMEMBER]) jar.delete(name);
 }
 
+/** True when a refresh token cookie exists. */
 export function hasSession(jar: Jar): boolean {
   return jar.has(REFRESH);
 }
@@ -51,8 +56,10 @@ export function visitorHeaders(request: Request): Record<string, string> {
 
 // ---------------------------------------------------------------- refresh, de-duplicated
 const inflight = new Map<string, { result: Promise<TokenPair | null>; at: number }>();
+/** How long (milliseconds) a refresh result is shared with other requests that hold the same token. */
 const SHARE_MS = 20_000;
 
+/** Refresh the tokens; several requests with the same token share one call, because a refresh token works only once. */
 function refreshOnce(refreshToken: string): Promise<TokenPair | null> {
   const now = Date.now();
   for (const [key, entry] of inflight) if (now - entry.at > SHARE_MS) inflight.delete(key);
@@ -119,12 +126,14 @@ export async function socketToken(): Promise<string | null> {
   return jar.get(ACCESS)?.value ?? null;
 }
 
+/** The WebSocket address of the chat on the API. */
 export function socketUrl(): string {
   const explicit = process.env.PUBLIC_API_WS_URL;
   if (explicit) return explicit.replace(/\/$/, "") + "/chat/ws";
   return API_URL.replace(/^http/, "ws") + "/chat/ws";
 }
 
+/** The answer for a request without a valid sign-in. */
 function unauthorized() {
   return Response.json({ detail: "Not signed in" }, { status: 401 });
 }

@@ -48,6 +48,9 @@ def _check_database_role() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Startup: check the database account and the production settings, then start the e-mail worker; stop it at
+    shutdown.
+    """
     _check_database_role()
     settings = get_settings()
     errors, warnings = production_problems(settings)
@@ -67,6 +70,7 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    """Build the API: settings, security headers, CORS, routers and error handling."""
     settings = get_settings()
     app = FastAPI(title="Office Assistant API", version="2.0.0-dev", lifespan=lifespan,
                   docs_url=None if settings.environment == "production" else "/docs",
