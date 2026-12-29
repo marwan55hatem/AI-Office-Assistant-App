@@ -1,4 +1,4 @@
-# Desktop AI Office Assistant (المساعد المكتبي الذكي)
+# AI Office Assistant (المساعد المكتبي الذكي)
 
 A Windows desktop assistant for small companies, with an online service and a website:
 employees track their work sessions with AI that runs **on their own PC** (camera, active window and
@@ -72,6 +72,11 @@ The local Qwen model of version 1 was removed: the installer is about 3 GB small
 [docs/AI_STACK.md](docs/AI_STACK.md).
 
 ## Install (users) — no Python needed
+
+> The version 2 installer is not published yet: the latest release is still **1.0.0**, the earlier fully
+> local version. To try version 2 now, run it from source (below). `run.bat` installs the libraries and
+> models and starts the app (Python 3.12 needed); signing in also needs the online service, running on
+> your PC or at the address in `OFFICE_API_URL`.
 
 1. Open the **[latest release](https://github.com/marwan55hatem/AI-Office-Assistant-App/releases/latest)**
    (or the website's *Download* page) and download **all files** into one folder:

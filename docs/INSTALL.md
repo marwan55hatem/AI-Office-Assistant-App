@@ -1,4 +1,4 @@
-# Installing the Desktop AI Office Assistant
+# Installing AI Office Assistant
 
 Version 2: the app signs in to your company's online account. Summaries, translation and the camera
 model run on the PC; reports, tasks, meetings, messages and the AI Chat's general answers need the
@@ -16,6 +16,9 @@ internet.
 | Internet | needed for sign-in, reports, tasks, meetings, messages and the AI Chat | |
 
 ## Install
+
+> The version 2 installer is not published yet; the latest release is still 1.0.0 (fully local). Until
+> then, version 2 runs from source (see the [README](../README.md)).
 
 1. Open the **latest release** on GitHub (or the website's *Download* section) and download **all**
    files into one folder: `OfficeAssistant-Setup.exe` and the `OfficeAssistant-Setup-*.bin` parts next to
